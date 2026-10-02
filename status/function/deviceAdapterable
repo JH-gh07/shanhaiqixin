@@ -1,0 +1,174 @@
+核心思路是：
+
+> **设备不是直接写进业务代码，而是做成“驱动插件 + 统一接口 + 注册表”。**
+
+你现在的架构里已经有 `plugins/`、`executors/`、`Adapter` 这套思路，可以直接扩展成设备插件体系。粘贴的 Markdown (1)
+
+最小实现可以是：
+
+```text
+devices/
+├── registry.py
+├── base.py
+├── speaker/
+│   ├── mock.py
+│   ├── bluetooth.py
+│   └── home_assistant.py
+├── light/
+│   ├── mock.py
+│   ├── matter.py
+│   └── mqtt.py
+└── diffuser/
+    ├── mock.py
+    ├── mqtt.py
+    └── ble.py
+```
+
+所有设备插件必须实现同一个接口：
+
+```python
+class DeviceAdapter:
+    def discover(self):
+        ...
+
+    def get_capabilities(self):
+        ...
+
+    def get_state(self):
+        ...
+
+    def execute(self, command):
+        ...
+```
+
+比如智能灯，不管底层是 BLE、Matter 还是 MQTT，都对系统暴露：
+
+```json
+{
+  "device_id": "light_01",
+  "type": "light",
+  "capabilities": [
+    "power",
+    "brightness",
+    "color_temperature"
+  ]
+}
+```
+
+Agent 发的也永远是：
+
+```json
+{
+  "device_id": "light_01",
+  "action": "set_brightness",
+  "value": 30
+}
+```
+
+然后不同插件自己翻译：
+
+```text
+MatterLightAdapter
+→ Matter 指令
+
+MQTTLightAdapter
+→ MQTT topic + payload
+
+BLELightAdapter
+→ GATT write
+
+MockLightAdapter
+→ 修改模拟状态
+```
+
+关键再加一个 `Device Registry`：
+
+```text
+Device Registry
+├── light_01
+├── speaker_01
+├── diffuser_01
+└── watch_01
+```
+
+它负责记录：
+
+```text
+设备是谁
+当前在线吗
+有哪些 capability
+应该使用哪个 adapter
+```
+
+比如：
+
+```json
+{
+  "device_id": "light_01",
+  "adapter": "matter",
+  "status": "online",
+  "capabilities": [
+    "power",
+    "brightness"
+  ]
+}
+```
+
+这样新增设备时，只做三件事：
+
+```text
+1. 写一个 Adapter
+2. 声明 capabilities
+3. 注册到 Device Registry
+```
+
+Agent、Skill、Execution Manager 都不用改。
+
+比如以后新增一个“智能窗帘”：
+
+```text
+curtain/
+└── matter.py
+```
+
+实现：
+
+```text
+open
+close
+set_position
+```
+
+注册：
+
+```json
+{
+  "device_id": "curtain_01",
+  "type": "curtain",
+  "capabilities": [
+    "open",
+    "close",
+    "set_position"
+  ]
+}
+```
+
+系统马上就能用。
+
+所以真正的可插拔可以概括成四层：
+
+```text
+统一 Device Schema
+        ↓
+统一 Capability
+        ↓
+Device Registry
+        ↓
+不同 Adapter 插件
+```
+
+最终达到：
+
+> **增加一种设备 = 增加一个插件，而不是修改整个系统。**
+
+这也正好符合你原来架构里“设备与 Skill 解耦、统一 Schema 通信”的设计原则。粘贴的 Markdown (1)

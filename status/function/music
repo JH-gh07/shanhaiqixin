@@ -1,0 +1,652 @@
+你这 6 个问题其实正好组成了系统最关键的一条闭环：
+
+```text
+手表 / 手机 / 用户主动输入
+            ↓
+      Context 构建
+            ↓
+       状态判断
+            ↓
+     Agent 确定目标
+            ↓
+      Skill 编排
+            ↓
+音乐 / 功法 / 香氛 / 食养
+            ↓
+        现实执行
+            ↓
+       再次采集状态
+```
+
+我建议不要让 Agent 直接处理所有原始数据，而是中间加一层 `State Engine` 和 `Music Engine`。
+
+---
+
+## 1. Agent 如何判断音乐的“强度、性质”，以及如何选择音乐
+
+先把两个问题拆开：
+
+> 音乐是什么性质？  
+> 当前这个人应该听什么性质的音乐？
+
+前一个是 `Music Analyzer`，后一个才是 Agent。
+
+### 第一层：提前分析每首音乐
+
+一首音乐可以结构化成：
+
+| 特征 | 含义 |
+|---|---|
+| BPM | 快慢 |
+| RMS / Loudness | 声音能量、响度 |
+| Onset Rate | 节奏事件密度 |
+| Beat Loudness | 鼓点/节拍冲击程度 |
+| Spectral Centroid | 听感明亮/尖锐程度的一个声学代理 |
+| Dynamic Range | 动态变化大不大 |
+| Vocal / Instrumental | 人声还是纯音乐 |
+| Key / Scale | 调式 |
+| Tags | ambient、calm、energetic、meditation 等 |
+| 五音标签 | 宫商角徵羽等文化分类 |
+| 场景标签 | 睡前、工作、冥想、呼吸等 |
+
+Essentia 已经能直接分析 BPM、节拍位置、beat loudness 等特征；librosa 可以计算 RMS、spectral centroid 等。也就是说，这一步甚至不需要 LLM。[Essentia](https://essentia.upf.edu/streaming_extractor_music.html?utm_source=chatgpt.com)
+
+例如一首音乐提前处理成：
+
+```json
+{
+  "track_id": "music_032",
+  "bpm": 62,
+  "loudness": 0.31,
+  "onset_rate": 0.18,
+  "brightness": 0.24,
+  "instrumental": true,
+
+  "intensity": 0.23,
+
+  "tags": [
+    "calm",
+    "ambient",
+    "sleep"
+  ],
+
+  "traditional_tags": {
+    "five_tone": "羽",
+    "source": "expert_annotation"
+  }
+}
+```
+
+这里尤其注意：
+
+> **五音分类和音乐物理特征不要混为一谈。**
+
+BPM=60 并不能推出“这是羽音”。
+
+比较合理的是：
+
+```text
+声学属性
+→ Essentia / librosa 自动分析
+
+五音 / 传统功用
+→ 专家标注 + 知识库 + 人工审核
+
+情绪 / 场景
+→ 模型标签 + 人工标签
+```
+
+### 第二层：Agent 产生“目标音乐画像”
+
+假设用户现在：
+
+```text
+当前：
+HR 比个人基线偏高
+HRV 比个人基线偏低
+刚结束工作
+已经 22:30
+主观输入：“脑子停不下来”
+目标：“准备睡觉”
+```
+
+Agent 不应该说：
+
+> HRV 低，所以播放羽音。
+
+而应该生成：
+
+```json
+{
+  "goal": "down_regulation",
+  "target_music": {
+    "intensity": [0.15, 0.35],
+    "bpm": [55, 75],
+    "onset_rate": "low",
+    "brightness": "low_to_medium",
+    "vocal": "prefer_instrumental",
+    "duration": 20
+  }
+}
+```
+
+然后：
+
+```text
+Music Library
+      ↓
+按 target_music 检索
+      ↓
+得到候选 20 首
+      ↓
+结合用户历史偏好重新排序
+      ↓
+选 3 首 / 生成播放列表
+```
+
+所以真正架构应该是：
+
+```text
+Agent
+  ↓
+我需要一首
+“低强度 + 慢节奏 + 低刺激 + 20分钟”
+的音乐
+  ↓
+Music Skill
+  ↓
+向量检索 / 条件过滤
+  ↓
+Track 032
+Track 117
+Track 203
+```
+
+而不是 LLM 自己凭名字猜歌曲。
+
+---
+
+## 2. Agent 如何判断当前用户状态
+
+这里也不要做成：
+
+```text
+心率 90
+↓
+焦虑
+```
+
+这是过度推断。
+
+建议定义一个统一的：
+
+```text
+Current Context
+```
+
+由四类数据组成。
+
+| 类型 | 输入 |
+|---|---|
+| 生理状态 | 心率、静息心率、HRV、呼吸率、血氧等 |
+| 恢复状态 | 睡眠时长、睡眠阶段、昨天睡眠、近期运动 |
+| 当前行为 | 步数、刚运动/久坐、当前时间、手机使用 |
+| 主观状态 | 心情、疲劳、压力感、目标 |
+
+然后永远和：
+
+> **个人基线**
+
+比较，而不是全人群统一阈值。
+
+例如：
+
+```json
+{
+  "physiology": {
+    "heart_rate": 84,
+    "heart_rate_vs_baseline": "+14%",
+    "hrv_vs_baseline": "-17%"
+  },
+
+  "sleep": {
+    "last_night": 5.8,
+    "baseline": 7.2
+  },
+
+  "activity": {
+    "steps_today": 10342,
+    "last_workout": "2h ago"
+  },
+
+  "context": {
+    "time": "22:30",
+    "scene": "hotel",
+    "weather": "rain"
+  },
+
+  "subjective": {
+    "mood": "tired",
+    "stress": 4,
+    "goal": "sleep"
+  }
+}
+```
+
+然后 State Engine 输出的是：
+
+```json
+{
+  "state": {
+    "arousal": "high",
+    "fatigue": "high",
+    "sleep_pressure": "high",
+    "physical_load": "medium",
+    "subjective_stress": "high"
+  },
+
+  "confidence": 0.82
+}
+```
+
+而不是输出：
+
+```text
+用户患有焦虑症
+```
+
+整个 OPC 产品定位最好始终是：
+
+> **状态调摄 / wellness**
+
+而不是医疗诊断。
+
+### 最重要的一个输入其实不是手表
+
+而是一个很简单的问题：
+
+```text
+你现在更希望：
+
+○ 放松一下
+○ 准备睡觉
+○ 恢复精神
+○ 集中注意力
+○ 活动身体
+○ 我不确定
+```
+
+再补一个：
+
+```text
+现在感觉如何？
+
+精力   ○○○●○
+压力   ○○○○●
+困倦   ○○○●○
+```
+
+这几个主动输入的价值非常高。
+
+因为：
+
+> 手表知道你的 HRV，  
+> 但不知道你现在是“兴奋地看比赛”，还是“紧张地准备答辩”。
+
+---
+
+# 3. 系统应该怎么呈现
+
+我认为你比赛原型不要做成“五个功能按钮”。
+
+不要：
+
+```text
+五音疗愈
+子午流注
+道家功法
+香道
+节气食养
+```
+
+而是首页直接：
+
+```text
+┌──────────────────────────┐
+│  下午好                   │
+│                          │
+│  当前状态                 │
+│                          │
+│  精力       ●●○○○       │
+│  紧张程度   ●●●●○       │
+│  身体负荷   ●●●○○       │
+│                          │
+│  昨晚睡眠  5h 48min      │
+│  当前心率  82 bpm        │
+│  今日步数  10,342        │
+│                          │
+│  [ 我现在想放松一下 ]    │
+└──────────────────────────┘
+```
+
+点击以后：
+
+```text
+AI 正在为你生成今晚方案
+
+22:30                23:00
+
+环境调整
+━━━━━
+
+呼吸练习
+     ━━━━━━━
+
+五音音景
+          ━━━━━━━━━━━
+
+睡前准备
+                     ━━━━
+```
+
+再显示一句可解释摘要：
+
+```text
+为什么这样安排？
+
+你今天活动量较高、睡眠少于近期平均，
+现在已经进入晚间，因此本次方案以
+“降低刺激 → 身体放松 → 睡前过渡”为主。
+```
+
+注意这里展示的是：
+
+> **决策摘要**
+
+不是把模型内部思维链展示给用户。
+
+---
+
+# 4. 手表到底可以读取什么
+
+这个能力实际上比你当前想象的丰富。
+
+Apple HealthKit 官方数据类型包括心率、静息心率、HRV SDNN、血氧、呼吸率、睡眠、睡眠腕温、运动记录等。具体数据能否获得取决于设备是否测量、用户是否授权。[Apple Developer](https://developer.apple.com/documentation/healthkit/data-types?utm_source=chatgpt.com)
+
+Android Health Connect 当前也支持心率、HRV、血氧、睡眠、活动、体温、营养等数据类型。[Android Developers](https://developer.android.com/health-and-fitness/health-connect/data-types?authuser=48\&utm_source=chatgpt.com)
+
+你最值得拿的其实是：
+
+| 数据 | 对 OPC 的价值 |
+|---|---|
+| 当前/近期心率 | 当前激活程度辅助信息 |
+| 静息心率 | 建个人基线 |
+| HRV | 恢复/自主神经状态的辅助指标 |
+| 睡眠时间 | 非常重要 |
+| 睡眠阶段 | 辅助判断恢复 |
+| 呼吸率 | 放松/呼吸训练反馈 |
+| 步数 | 今日活动量 |
+| 运动记录 | 是否刚运动 |
+| Active Energy | 今日负荷 |
+| 血氧 | 可记录，但不建议作为你系统核心决策 |
+| 腕温/体温 | 长周期趋势 |
+| 时间 | 极其重要 |
+| 久坐/活动 | 判断当前行为状态 |
+
+Fitbit 的 Web API 也能提供心率、HRV、睡眠、SpO₂ 等数据。[Fitbit开发](https://dev.fitbit.com/build/reference/web-api/explore/?utm_source=chatgpt.com)
+
+Garmin Health API 则包括心率、睡眠、stress、Pulse Ox、Body Battery、呼吸等；但商业使用需要许可费用，所以不适合作为你比赛 MVP 的免费首选。[佳明开发者](https://developer.garmin.com/gc-developer-program/health-api/?utm_source=chatgpt.com)
+
+### 第一版没必要全接
+
+建议 MVP：
+
+```text
+Heart Rate
+HRV
+Sleep Duration
+Steps
+Recent Workout
+Time
++
+用户主观输入
+```
+
+6～7 个输入已经足够做一个很完整的 Demo。
+
+---
+
+# 5. 有哪些免费现成 API
+
+这里最好分成“真正需要 API”和“不需要 API”。
+
+| 用途 | 推荐 | 用法 |
+|---|---|---|
+| 天气 | Open-Meteo | 温度、湿度、天气等 |
+| Apple 健康数据 | HealthKit | iPhone/Apple Watch |
+| Android 健康 | Health Connect | Android/Wear OS 等聚合 |
+| Fitbit | Fitbit Web API | Fitbit 数据 |
+| 音乐元数据 | MusicBrainz | 歌手、歌曲、发行信息 |
+| 音乐标签 | Last.fm | tag、相似内容 |
+| 可播放开放音乐 | Jamendo | 搜索、音乐、标签等 |
+| 音频属性 | Essentia | 本地直接分析 |
+| 音频特征 | librosa | 本地 Python 分析 |
+
+Open-Meteo 对非商业用途提供免费访问，而且不需要 API Key。[GitHub](https://github.com/open-meteo/open-meteo?utm_source=chatgpt.com)
+
+MusicBrainz 非商业 Web Service 可免费使用，目前不需要 API key，但有调用速率限制。[MusicBrainz](https://musicbrainz.org/doc/Web_Service?utm_source=chatgpt.com)
+
+Last.fm 可以拿 track tag 等信息，但需要 API key，而且其条款对非商业/商业用途有明确区别，它不是音乐流媒体接口。[Last.fm](https://www.last.fm/api/intro?utm_source=chatgpt.com)
+
+Jamendo 对你这个 Demo 反而很有意思。它有几十万首独立音乐目录，可以按照诸如 `ambient / chillout / energetic / emotional / classical` 等标签过滤，也提供音乐访问接口；开发者注册后获得 `client_id`。[Jamendo API](https://developer.jamendo.com/v3.0/tracks?utm_source=chatgpt.com)
+
+### Spotify 我反而不建议你作为第一版核心
+
+因为 Spotify 从 2024 年开始限制新应用使用 Recommendations、Audio Features、Audio Analysis 等接口；2026 年 Development Mode 又进一步收紧。[Spotify开发者](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api?utm_source=chatgpt.com)
+
+所以你现在更稳的组合是：
+
+```text
+音乐文件 / Jamendo
+        ↓
+Essentia / librosa
+        ↓
+自己生成 music_features.json
+        ↓
+Agent 检索
+```
+
+这样完全掌握在自己手里。
+
+### 当前 OPC 音乐数据集落地状态
+
+仓库中的下载清单已经接入资源层：
+
+```text
+server/data/resources/music/
+├── raw/                 # 当前已安装 50 条 FMA CC0 MP3
+├── metadata/
+│   ├── tracks.csv       # 120 条曲目元数据与授权来源
+│   └── download_manifest.json
+├── profiles/            # 待离线音频分析生成
+└── index/               # 待分析后生成 music_index.json
+```
+
+安装入口：
+
+```bash
+python3 scripts/install_music_dataset.py
+```
+
+脚本只自动下载来源页确认 CC0、且能从 FMA 官方文件域名取得的 50 条曲目。Freesound 的 50 条完整文件需要登录下载，Musopen 的 20 条曲目虽然作品属于公版，但具体录音授权仍需逐条复核；这 70 条不会用试听预览或作品公版状态替代授权证明，均在 `download_manifest.json` 中标记为 `deferred`。
+
+下一步应运行离线分析，把每个音频的 BPM、RMS、响度、节奏密度等写入 `profiles/<track_id>.json`，再构建 `index/music_index.json`。五音标签继续遵循“专家标注 + 来源记录”原则，不由声学特征自动推断。
+
+---
+
+# 6. Skill 编排后的“调用”到底如何体现
+
+这个问题其实是你项目展示时最值得做漂亮的部分。
+
+假设用户：
+
+```text
+22:30
+刚结束工作
+睡眠不足
+压力主观评分 4/5
+希望睡觉
+```
+
+Agent 最终产生：
+
+```json
+{
+  "goal": "prepare_for_sleep",
+
+  "plan": [
+    {
+      "skill": "ziwu_context",
+      "action": "get_time_guidance"
+    },
+    {
+      "skill": "breathing",
+      "action": "slow_breathing",
+      "duration": 480
+    },
+    {
+      "skill": "five_tone_music",
+      "action": "select_music",
+      "intensity": 0.25,
+      "duration": 1200
+    },
+    {
+      "skill": "aroma",
+      "action": "set_diffuser",
+      "intensity": 20
+    }
+  ]
+}
+```
+
+然后真正执行。
+
+```text
+Agent
+ │
+ ├── call ziwu_context()
+ │       ↓
+ │   当前属于晚间调摄阶段
+ │
+ ├── call breathing.select()
+ │       ↓
+ │   8 min slow breathing
+ │
+ ├── call music.select()
+ │       ↓
+ │   track_032
+ │
+ └── call aroma.control()
+         ↓
+     diffuser intensity=20
+```
+
+用户界面不要显示 JSON。
+
+显示成：
+
+```text
+今晚 · AI 调摄方案
+
+✓ 已读取当前状态
+  睡眠 5h48m · 今日活动偏高
+
+✓ 时辰调摄
+  当前进入晚间放松阶段
+
+● 呼吸调节
+  8 分钟
+  [开始]
+
+● 五音音景
+  20 分钟
+  羽音 · 低强度 · 慢节奏
+  ▶ 正在播放
+
+● 空间香氛
+  舒缓模式 · 20%
+  [设备已连接]
+```
+
+而给评委可以多一个：
+
+```text
+查看 AI 编排
+```
+
+展开：
+
+```text
+Context
+   ↓
+State Engine
+   ↓
+Goal: Down Regulation
+   ↓
+Planner
+   ↓
+┌────────────┬─────────────┬────────────┐
+│ Breathing  │ Five-tone   │ Aroma      │
+│ Skill      │ Music Skill │ Skill      │
+└────────────┴─────────────┴────────────┘
+        ↓          ↓            ↓
+     Screen     Speaker      Diffuser
+```
+
+这个界面能够直接证明：
+
+> **我们不是做一个“AI 聊天机器人讲中医知识”，而是在做一个 Agent 驱动的、可以根据用户 Context 动态编排传统文化调摄能力的系统。**
+
+---
+
+最终我建议你现在按这个技术架构收敛：
+
+```text
+              手机 + 手表 + 用户
+                     │
+                     ↓
+              Context Adapter
+                     │
+        ┌────────────┼─────────────┐
+        │            │             │
+    Wearable      Environment     User
+    HR/HRV         时间/天气      主观输入
+    Sleep
+        └────────────┼─────────────┘
+                     ↓
+                State Engine
+                     ↓
+             structured_state
+                     ↓
+                   Agent
+              Goal + Planner
+                     ↓
+              Skill Registry
+        ┌──────┬──────┬──────┬──────┐
+        ↓      ↓      ↓      ↓      ↓
+       五音   时辰    功法    香嗅    食养
+        ↓      ↓      ↓      ↓      ↓
+      Music  Context Video  Device Content
+       API   Engine         API
+        └──────┬──────┬──────┬──────┘
+               ↓
+             Executor
+               ↓
+         手机 / 音箱 / 香薰机
+               ↓
+             Feedback
+               ↓
+              Memory
+```
+
+第一版甚至可以只真正实现 **手表数据模拟/HealthKit + Open-Meteo + 音乐分析 + 3 个 Skill + 一个虚拟香薰设备**，就足够把 Agent 编排这件事情完整跑通。
