@@ -1,0 +1,15 @@
+id: protocol_scent_sensitive
+name: 嗅觉敏感约束
+category: safety
+priority: 95
+source:
+  type: safety_constraint
+  domain: 用户限制
+condition:
+  constraints.scent_sensitive: true
+effects:
+  prefer: []
+  avoid:
+    - aroma
+  constraints:
+    max_aroma_intensity_pct: 10

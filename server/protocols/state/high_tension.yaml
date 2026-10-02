@@ -1,0 +1,23 @@
+id: protocol_high_tension
+name: 高压力放松原则
+category: state
+priority: 85
+source:
+  type: expert_experience
+  domain: 身心同调
+condition:
+  state.tension:
+    op: gte
+    value: 4
+effects:
+  prefer:
+    - relaxing
+    - low_stimulation
+    - gentle_breathing
+    - sound
+    - aroma
+  avoid:
+    - high_stimulation
+    - energetic
+  constraints:
+    max_intensity_pct: 40

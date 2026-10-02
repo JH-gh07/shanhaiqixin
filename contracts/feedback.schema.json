@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OPC Feedback",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "description": "feedback_xxx" },
+    "session_id": { "type": "string" },
+    "plan_id": { "type": "string" },
+    "execution_id": { "type": "string" },
+    "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "completion": { "type": "number", "minimum": 0, "maximum": 1 },
+    "state_after": {
+      "type": "object",
+      "properties": {
+        "tension": { "type": "integer" },
+        "energy": { "type": "integer" }
+      }
+    },
+    "skill_feedback": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill_id": { "type": "string" },
+          "result": {
+            "type": "string",
+            "enum": ["like", "dislike", "too_long", "too_short", "too_strong", "too_weak", "skip"]
+          }
+        }
+      }
+    },
+    "comment": { "type": "string" }
+  },
+  "required": ["id", "rating"]
+}

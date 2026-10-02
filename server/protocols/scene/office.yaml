@@ -1,0 +1,18 @@
+id: protocol_office
+name: 办公场景约束
+category: scene
+priority: 55
+source:
+  type: product_rule
+  domain: 场景匹配
+condition:
+  scene.type: office
+effects:
+  prefer:
+    - sound
+    - focusing
+    - low_stimulation
+  avoid:
+    - movement
+    - aroma
+  constraints: {}

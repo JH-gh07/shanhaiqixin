@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OPC Protocol Match Result",
+  "type": "object",
+  "properties": {
+    "matched_protocols": { "type": "array", "items": { "type": "string" } },
+    "prefer": { "type": "array", "items": { "type": "string" } },
+    "avoid": { "type": "array", "items": { "type": "string" } },
+    "constraints": { "type": "object" }
+  },
+  "required": ["matched_protocols", "prefer", "avoid", "constraints"]
+}

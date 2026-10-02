@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OPC Skill",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "description": "skill_xxx" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "category": {
+      "type": "string",
+      "enum": ["sound", "movement", "aroma", "food", "light"]
+    },
+    "description": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "duration": {
+      "type": "object",
+      "properties": {
+        "min_sec": { "type": "integer" },
+        "max_sec": { "type": "integer" },
+        "default_sec": { "type": "integer" }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "properties": { "devices": { "type": "array", "items": { "type": "string" } } }
+    },
+    "input_schema": { "type": "object" },
+    "output_schema": { "type": "object" },
+    "executor": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "adapter": { "type": "string" }
+      }
+    }
+  },
+  "required": ["id", "category"]
+}

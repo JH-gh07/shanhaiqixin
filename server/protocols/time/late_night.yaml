@@ -1,0 +1,20 @@
+id: protocol_late_night
+name: 夜间低刺激原则
+category: time
+priority: 80
+source:
+  type: traditional_theory
+  domain: 因时制宜
+condition:
+  time.period: late_night
+effects:
+  prefer:
+    - low_stimulation
+    - relaxing
+    - sound
+    - gentle_breathing
+  avoid:
+    - high_stimulation
+    - high_intensity
+  constraints:
+    max_intensity_pct: 40

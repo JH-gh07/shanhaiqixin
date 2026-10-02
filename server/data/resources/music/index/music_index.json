@@ -1,0 +1,887 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-10-02T13:58:58+00:00",
+  "track_count": 50,
+  "tracks": [
+    {
+      "track_id": "M001",
+      "name": "sweet-embrace-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M001_sweet-embrace-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -16.9,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M002",
+      "name": "sleeping-giant-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M002_sleeping-giant-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M003",
+      "name": "sanza-waves-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M003_sanza-waves-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -19.4,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M004",
+      "name": "starmans-call-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M004_starmans-call-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -17.0,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M005",
+      "name": "mist-drum-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M005_mist-drum-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -19.7,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M006",
+      "name": "memory-shores-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M006_memory-shores-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -18.5,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M007",
+      "name": "jungle-ruins-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M007_jungle-ruins-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -18.9,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M008",
+      "name": "purple-ice-crystals-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M008_purple-ice-crystals-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -21.7,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M009",
+      "name": "straight-towards-the-sun-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M009_straight-towards-the-sun-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -17.7,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M010",
+      "name": "riverside-retreat-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M010_riverside-retreat-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -24.3,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M011",
+      "name": "aetherbells-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M011_aetherbells-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -14.3,
+      "max_volume_db": -0.3,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M012",
+      "name": "enigmatic-needle-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M012_enigmatic-needle-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -21.1,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M013",
+      "name": "bowl-box-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M013_bowl-box-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -15.4,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M014",
+      "name": "invocation-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M014_invocation-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -23.7,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M015",
+      "name": "in-limbo-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M015_in-limbo-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -21.2,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M016",
+      "name": "bowed-voices-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M016_bowed-voices-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -18.5,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M017",
+      "name": "magical-monk-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M017_magical-monk-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -18.9,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M018",
+      "name": "floodlight-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M018_floodlight-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -15.3,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M019",
+      "name": "secret-wish-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M019_secret-wish-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -17.2,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M020",
+      "name": "hiding-places-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M020_hiding-places-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -30.7,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "low_stimulation"
+      ]
+    },
+    {
+      "track_id": "M021",
+      "name": "back-to-the-mountain-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M021_back-to-the-mountain-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -18.0,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M022",
+      "name": "above-the-clouds-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M022_above-the-clouds-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -16.6,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M023",
+      "name": "approaching-neverland-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M023_approaching-neverland-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -18.6,
+      "max_volume_db": -0.3,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M024",
+      "name": "bee-hive-pad-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M024_bee-hive-pad-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -11.8,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M025",
+      "name": "light-particles-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M025_light-particles-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -19.1,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M026",
+      "name": "modern-asia-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M026_modern-asia-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -16.1,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M027",
+      "name": "flourescent-crystals-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M027_flourescent-crystals-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -20.7,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M028",
+      "name": "cendence-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M028_cendence-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -18.1,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M029",
+      "name": "iron-droplets-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M029_iron-droplets-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -16.2,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M030",
+      "name": "nebulae-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "完整环境/舒缓音乐",
+      "file": "M030_nebulae-master.mp3",
+      "duration_sec": 244.12,
+      "mean_volume_db": -19.0,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "relaxing",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M031",
+      "name": "Cosmic Waves",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M031_Cosmic_Waves.mp3",
+      "duration_sec": 1984.55,
+      "mean_volume_db": -18.3,
+      "max_volume_db": -1.5,
+      "tags": [
+        "ambient",
+        "calm",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M032",
+      "name": "Too Brief A Time To Be Anything",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M032_Too_Brief_A_Time_To_Be_Anything.mp3",
+      "duration_sec": 2700.11,
+      "mean_volume_db": -15.5,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M033",
+      "name": "20 Minute Meditation 1",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M033_20_Minute_Meditation_1.mp3",
+      "duration_sec": 1279.96,
+      "mean_volume_db": -13.7,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M034",
+      "name": "20 Minute Meditation 2",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M034_20_Minute_Meditation_2.mp3",
+      "duration_sec": 1202.96,
+      "mean_volume_db": -13.0,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M035",
+      "name": "20 Minute Meditation 3",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M035_20_Minute_Meditation_3.mp3",
+      "duration_sec": 1199.96,
+      "mean_volume_db": -11.8,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M036",
+      "name": "20 Minute Meditation 4",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M036_20_Minute_Meditation_4.mp3",
+      "duration_sec": 1199.96,
+      "mean_volume_db": -15.0,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M037",
+      "name": "20 Minute Meditation 5",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M037_20_Minute_Meditation_5.mp3",
+      "duration_sec": 1199.96,
+      "mean_volume_db": -15.9,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M038",
+      "name": "20 Minute Meditation 6",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M038_20_Minute_Meditation_6.mp3",
+      "duration_sec": 1199.96,
+      "mean_volume_db": -17.3,
+      "max_volume_db": -2.3,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M039",
+      "name": "20 Minute Meditation 7",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M039_20_Minute_Meditation_7.mp3",
+      "duration_sec": 1199.96,
+      "mean_volume_db": -12.1,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M040",
+      "name": "20 Minute Meditation 8",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M040_20_Minute_Meditation_8.mp3",
+      "duration_sec": 1211.96,
+      "mean_volume_db": -14.6,
+      "max_volume_db": -0.3,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M041",
+      "name": "20 Minute Meditation 10",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M041_20_Minute_Meditation_10.mp3",
+      "duration_sec": 1259.96,
+      "mean_volume_db": -21.6,
+      "max_volume_db": -6.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M042",
+      "name": "20 Minute Meditation 11",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M042_20_Minute_Meditation_11.mp3",
+      "duration_sec": 1199.96,
+      "mean_volume_db": -15.8,
+      "max_volume_db": -0.8,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M043",
+      "name": "20 Minute Meditation 12",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M043_20_Minute_Meditation_12.mp3",
+      "duration_sec": 1343.96,
+      "mean_volume_db": -19.7,
+      "max_volume_db": -1.9,
+      "tags": [
+        "ambient",
+        "calm",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M044",
+      "name": "Rain _ Sleep _ Meditation",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M044_Rain___Sleep___Meditation.mp3",
+      "duration_sec": 875.96,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -1.4,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M045",
+      "name": "DreamScape",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M045_DreamScape.mp3",
+      "duration_sec": 1319.96,
+      "mean_volume_db": -11.2,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M046",
+      "name": "20 Minute Meditation 9",
+      "artist": "HoliznaCC0",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M046_20_Minute_Meditation_9.mp3",
+      "duration_sec": 1187.96,
+      "mean_volume_db": -29.7,
+      "max_volume_db": -12.5,
+      "tags": [
+        "ambient",
+        "calm",
+        "low_stimulation"
+      ]
+    },
+    {
+      "track_id": "M047",
+      "name": "ethereal-moments-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M047_ethereal-moments-master.mp3",
+      "duration_sec": 228.01,
+      "mean_volume_db": -26.8,
+      "max_volume_db": -0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M048",
+      "name": "ice-crystal-harp-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M048_ice-crystal-harp-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -21.6,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "medium"
+      ]
+    },
+    {
+      "track_id": "M049",
+      "name": "healing-ground-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M049_healing-ground-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -18.0,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "energetic"
+      ]
+    },
+    {
+      "track_id": "M050",
+      "name": "glass-bell-master",
+      "artist": "John Bartmann",
+      "source": "Free Music Archive",
+      "license": "CC0 1.0 Universal",
+      "category": "冥想/Ambient",
+      "file": "M050_glass-bell-master.mp3",
+      "duration_sec": 244.02,
+      "mean_volume_db": -19.9,
+      "max_volume_db": 0.0,
+      "tags": [
+        "ambient",
+        "calm",
+        "medium"
+      ]
+    }
+  ]
+}

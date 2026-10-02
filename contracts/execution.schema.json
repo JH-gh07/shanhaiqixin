@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OPC Execution",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "description": "execution_xxx" },
+    "plan_id": { "type": "string" },
+    "session_id": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "running", "paused", "completed", "cancelled", "failed"]
+    },
+    "started_at": { "type": "string" },
+    "completed_at": { "type": "string" },
+    "current_step_id": { "type": "string" },
+    "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step_id": { "type": "string" },
+          "skill_id": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "running", "completed", "skipped", "failed"]
+          },
+          "started_at": { "type": "string" },
+          "completed_at": { "type": "string" },
+          "result": { "type": "object" }
+        }
+      }
+    }
+  },
+  "required": ["id", "plan_id", "status"]
+}

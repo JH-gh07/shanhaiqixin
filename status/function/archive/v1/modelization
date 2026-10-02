@@ -1,0 +1,516 @@
+对，你现在真正需要的不是“所有模块都先细化”，而是先把“模块接入规范”定死。
+
+这样你现在可以只把 `music` 做完整，后面接 `movement / aroma / food / light` 时，只需要按模板补模块，不需要改 Agent、Plan、Execution 主干。你现有架构其实已经有这个方向：`Skill Registry`、`plugins/skills/`、`executors/`、统一 Schema，本质就是插件化。粘贴的 Markdown (1)
+
+最核心的原则是：
+
+> 主系统不关心某个模块内部怎么实现，只关心它“声明了什么能力、需要什么输入、返回什么输出、如何执行”。
+
+建议把所有领域模块都强制遵守同一个接口。
+
+例如：
+
+```text
+skills/
+├── music/
+├── movement/
+├── aroma/
+├── food/
+└── light/
+```
+
+每个模块结构都一样：
+
+```text
+music/
+├── manifest.yaml
+├── schema.py
+├── service.py
+├── selector.py
+├── executor.py
+├── resources/
+└── tests/
+```
+
+以后 `aroma` 也照抄：
+
+```text
+aroma/
+├── manifest.yaml
+├── schema.py
+├── service.py
+├── selector.py
+├── executor.py
+├── resources/
+└── tests/
+```
+
+这样真正稳定的是“壳”，内部实现可以完全不同。
+
+比如统一 `manifest.yaml`：
+
+```yaml
+id: music_relax
+category: music
+
+capabilities:
+  - recommend_music
+  - play_music
+
+inputs:
+  - user_state
+  - goal
+  - duration
+  - available_devices
+
+outputs:
+  - recommendation
+  - execution_request
+```
+
+香薰：
+
+```yaml
+id: aroma_relax
+category: aroma
+
+capabilities:
+  - recommend_aroma
+  - control_diffuser
+
+inputs:
+  - user_state
+  - goal
+  - duration
+  - available_devices
+
+outputs:
+  - recommendation
+  - execution_request
+```
+
+Agent 看到的就只是：
+
+```text
+music_relax
+aroma_relax
+movement_breathing
+food_seasonal
+```
+
+以及它们各自：
+
+```text
+能做什么
+需要什么
+有什么限制
+```
+
+Agent 不需要知道 music 内部用了 librosa，aroma 内部用了数据库，movement 内部用了姿态识别。
+
+你现在应该优先固定四层接口。
+
+第一层是 `Skill Interface`：
+
+```python
+class Skill:
+    def metadata(self):
+        ...
+
+    def can_handle(self, context):
+        ...
+
+    def plan(self, context):
+        ...
+
+    def execute(self, params):
+        ...
+```
+
+第二层是统一输入：
+
+```json
+{
+  "context": {},
+  "goal": "relax",
+  "duration_min": 20,
+  "available_devices": []
+}
+```
+
+第三层是统一输出：
+
+```json
+{
+  "skill_id": "music_relax",
+  "status": "ready",
+  "parameters": {},
+  "execution": {}
+}
+```
+
+第四层是统一执行请求：
+
+```json
+{
+  "executor": "audio",
+  "action": "play",
+  "parameters": {}
+}
+```
+
+这样 music 可以现在做得很深：
+
+```text
+Music Skill
+├── metadata
+├── license filter
+├── audio profile
+├── retrieval
+├── ranking
+└── playback
+```
+
+但其他模块暂时只需要一个最小 Stub：
+
+```text
+Aroma Skill
+→ 返回一个固定但合法的 recommendation
+
+Movement Skill
+→ 返回一个预置呼吸练习
+
+Food Skill
+→ 返回一个预置食养建议
+```
+
+Agent 仍然可以正常编排。
+
+以后细化 Aroma 时，只替换：
+
+```text
+aroma/service.py
+aroma/selector.py
+aroma/resources/
+```
+
+主系统完全不动。
+
+这才是你真正想要的：
+
+```text
+现在
+Music = 90% 完成
+Aroma = 10%
+Movement = 10%
+Food = 10%
+
+以后
+
+只扩 Aroma 内部
+↓
+
+Agent 不改
+Protocol 不改
+Plan Schema 不改
+Execution Manager 不改
+```
+
+建议你特别避免这种写法：
+
+```python
+if skill_type == "music":
+    ...
+elif skill_type == "aroma":
+    ...
+elif skill_type == "food":
+    ...
+```
+
+因为以后每加一个模块都要改核心代码。
+
+应该是：
+
+```text
+Skill Registry
+↓
+自动发现模块
+↓
+读取 manifest
+↓
+注册 capability
+```
+
+例如：
+
+```python
+registry.register(MusicSkill())
+registry.register(AromaSkill())
+registry.register(MovementSkill())
+```
+
+甚至后面可以做自动扫描：
+
+```text
+plugins/skills/*
+↓
+发现 manifest.yaml
+↓
+自动注册
+```
+
+最终你的架构应该理解成：
+
+```text
+                  Agent
+                    ↓
+              Skill Registry
+                    ↓
+      ┌─────────────┼─────────────┐
+      ↓             ↓             ↓
+    Music         Aroma        Movement
+      │             │             │
+  内部随便复杂   内部随便复杂   内部随便复杂
+      │             │             │
+      └─────────────┼─────────────┘
+                    ↓
+             Execution Contract
+                    ↓
+              Executor Layer
+```
+
+所以现在最值得做的不是继续细化所有模块，而是先定义一份：
+
+> `Skill Plugin Specification`
+
+里面只规定：
+
+```text
+目录结构
+manifest格式
+input schema
+output schema
+生命周期
+错误格式
+注册方式
+execution contract
+```
+
+一旦这个规范定下来，后面新增一个模块，本质上就是：
+
+> 复制模板 → 填 manifest → 实现 service → 注册。
+
+这才是模块化真正带来的“后面接入快”。
+
+会乱，如果所有 Skill 都直接随便返回 JSON。
+
+解决办法不是强行让所有输出长一样，而是：
+
+> **统一外壳，允许内部 payload 不同；每个 Skill 自己声明输出 Schema，系统运行时严格校验。**
+
+你当前架构本来就强调前后端和模块通过统一 Schema 通信。粘贴的 Markdown (1)
+
+可以统一成这种格式：
+
+```json
+{
+  "skill_id": "music_relax",
+  "skill_type": "music",
+  "status": "success",
+  "output_version": "1.0",
+  "payload": {}
+}
+```
+
+真正不同的内容都放在 `payload`。
+
+比如音乐：
+
+```json
+{
+  "skill_id": "music_relax",
+  "skill_type": "music",
+  "status": "success",
+  "payload": {
+    "track_id": "M032",
+    "volume": 0.3,
+    "duration_min": 20,
+    "fade_in_sec": 5
+  }
+}
+```
+
+香薰：
+
+```json
+{
+  "skill_id": "aroma_relax",
+  "skill_type": "aroma",
+  "status": "success",
+  "payload": {
+    "aroma_profile": "relax",
+    "intensity": 20,
+    "duration_min": 15
+  }
+}
+```
+
+功法：
+
+```json
+{
+  "skill_id": "breathing_relax",
+  "skill_type": "movement",
+  "status": "success",
+  "payload": {
+    "exercise_id": "breathing_01",
+    "duration_min": 8,
+    "breath_cycle_sec": 10
+  }
+}
+```
+
+所以核心是两层：
+
+```text
+统一部分
+skill_id
+skill_type
+status
+version
+
+不同部分
+payload
+```
+
+然后每个 Skill 在 `manifest.yaml` 里声明自己的输出 Schema：
+
+```yaml
+id: music_relax
+output_schema: schemas/music_output.schema.json
+```
+
+香薰：
+
+```yaml
+id: aroma_relax
+output_schema: schemas/aroma_output.schema.json
+```
+
+系统执行时：
+
+```text
+Skill 返回结果
+↓
+找到它声明的 output_schema
+↓
+Validator 校验
+↓
+合法
+→ 进入下一步
+
+不合法
+→ 拒绝执行 / 重新生成
+```
+
+这样就不会乱。
+
+更进一步，我建议把“Skill 输出”和“设备执行指令”也分开。
+
+比如 Music Skill 输出的是：
+
+```json
+{
+  "track_id": "M032",
+  "volume": 0.3
+}
+```
+
+然后 Execution 层转换成统一 Command：
+
+```json
+{
+  "device_id": "speaker_01",
+  "action": "play_audio",
+  "parameters": {
+    "track_id": "M032",
+    "volume": 0.3
+  }
+}
+```
+
+香薰 Skill：
+
+```json
+{
+  "aroma_profile": "relax",
+  "intensity": 20
+}
+```
+
+转换成：
+
+```json
+{
+  "device_id": "diffuser_01",
+  "action": "set_aroma",
+  "parameters": {
+    "profile": "relax",
+    "intensity": 20
+  }
+}
+```
+
+所以不要让 Agent 直接处理所有千奇百怪的设备参数。
+
+整个链路应该是：
+
+```text
+Skill
+↓
+Skill-specific Output
+↓
+Schema Validator
+↓
+Execution Mapper
+↓
+统一 Command
+↓
+Device Adapter
+```
+
+最关键的三个机制：
+
+```text
+1. Common Envelope
+统一外壳
+
+2. Typed Payload
+每类 Skill 自己的 payload schema
+
+3. Runtime Validation
+任何输出在进入执行层前必须校验
+```
+
+再加一个版本：
+
+```json
+{
+  "output_version": "1.0"
+}
+```
+
+以后 Music 输出改结构时可以做：
+
+```text
+v1
+v2
+```
+
+而不是直接把旧代码弄崩。
+
+所以最终原则就是：
+
+> **不要统一所有业务输出内容，只统一输出规范；差异通过 typed payload 表达，正确性通过 schema 校验保证。**
+
+这样模块越多，反而越不容易乱。

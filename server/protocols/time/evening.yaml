@@ -1,0 +1,19 @@
+id: protocol_evening
+name: 晚间舒缓原则
+category: time
+priority: 60
+source:
+  type: traditional_theory
+  domain: 因时制宜
+condition:
+  time.period: evening
+effects:
+  prefer:
+    - low_stimulation
+    - relaxing
+    - sound
+    - light
+  avoid:
+    - high_stimulation
+  constraints:
+    max_intensity_pct: 60

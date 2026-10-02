@@ -1,0 +1,15 @@
+id: protocol_exercise_disabled
+name: 禁止运动硬约束
+category: safety
+priority: 100
+source:
+  type: safety_constraint
+  domain: 用户限制
+condition:
+  constraints.exercise: false
+effects:
+  prefer: []
+  avoid:
+    - movement
+  constraints:
+    exercise_allowed: false

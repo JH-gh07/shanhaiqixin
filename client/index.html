@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#4e7a67">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>⛰️</text></svg>">
+  <title>山海栖心</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>山海栖心</h1>
+      <p class="subtitle">身心调摄 · 随身方案</p>
+    </header>
+
+    <main class="app-body">
+      <!-- 场景与状态 -->
+      <section class="card" id="scene-section">
+        <h2 class="card-title">演示场景</h2>
+        <div class="scene-grid">
+          <button class="scene" data-scene="late_night_home"><span class="scene-icon">🌙</span>深夜居家放松</button>
+          <button class="scene" data-scene="afternoon_office"><span class="scene-icon">☕</span>午后办公调整</button>
+          <button class="scene" data-scene="morning_hotel"><span class="scene-icon">🌅</span>清晨酒店恢复</button>
+        </div>
+
+        <h2 class="card-title">当前状态</h2>
+        <div class="form-grid">
+          <label class="field">目标
+            <select id="goal">
+              <option value="relax">放松</option>
+              <option value="sleep_prepare">准备睡觉</option>
+              <option value="focus">集中注意力</option>
+              <option value="refresh">恢复精神</option>
+              <option value="daily_wellness">日常调摄</option>
+            </select>
+          </label>
+          <label class="field">场景
+            <select id="scene_type">
+              <option value="home">居家</option>
+              <option value="office">办公</option>
+              <option value="hotel">酒店</option>
+              <option value="outdoor">户外</option>
+              <option value="travel">出行</option>
+            </select>
+          </label>
+          <label class="field">精力 <b id="energy-val">3</b>
+            <input id="energy" type="range" min="1" max="5" value="3">
+          </label>
+          <label class="field">压力 <b id="tension-val">3</b>
+            <input id="tension" type="range" min="1" max="5" value="3">
+          </label>
+          <label class="field">时长 <span class="unit">分钟</span>
+            <input id="duration_min" type="number" min="1" max="60" value="10" inputmode="numeric">
+          </label>
+        </div>
+        <div class="devices">
+          <span class="devices-label">可用设备</span>
+          <label class="chip"><input type="checkbox" id="dev_audio" checked> 音箱</label>
+          <label class="chip"><input type="checkbox" id="dev_display" checked> 屏幕</label>
+          <label class="chip"><input type="checkbox" id="dev_diffuser"> 香薰</label>
+        </div>
+      </section>
+
+      <!-- 方案 -->
+      <section class="card hidden" id="plan-section">
+        <h2 class="card-title">调摄方案 <span id="plan-planner" class="badge"></span></h2>
+        <h3 id="plan-title" class="plan-title"></h3>
+        <p id="plan-summary" class="muted"></p>
+        <div id="protocol-info" class="protocol-box"></div>
+        <ol id="plan-steps" class="steps"></ol>
+      </section>
+
+      <!-- 执行 -->
+      <section class="card hidden" id="exec-section">
+        <h2 class="card-title">执行 <span id="exec-status" class="badge"></span></h2>
+        <div class="progress"><div id="progress-bar"></div></div>
+        <ul id="exec-steps" class="steps"></ul>
+        <audio id="player" controls preload="none" playsinline></audio>
+      </section>
+
+      <!-- 反馈 -->
+      <section class="card hidden" id="feedback-section">
+        <h2 class="card-title">反馈</h2>
+        <label class="field rating-field">总体评分 <b id="rating-val">4</b>
+          <input id="rating" type="range" min="1" max="5" value="4">
+        </label>
+        <div id="skill-feedback" class="skill-feedback"></div>
+      </section>
+    </main>
+
+    <div class="app-footer">
+      <button id="btn-plan" class="primary">生成调摄方案</button>
+      <button id="btn-execute" class="primary hidden">开始执行</button>
+      <button id="btn-feedback" class="primary hidden">提交反馈</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

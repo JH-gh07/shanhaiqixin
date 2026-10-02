@@ -1,0 +1,22 @@
+id: protocol_low_energy
+name: 低精力温和恢复
+category: state
+priority: 70
+source:
+  type: expert_experience
+  domain: 身心同调
+condition:
+  state.energy:
+    op: lte
+    value: 2
+effects:
+  prefer:
+    - gentle
+    - refreshing
+    - sound
+    - aroma
+  avoid:
+    - energetic
+    - high_intensity
+  constraints:
+    max_intensity_pct: 50

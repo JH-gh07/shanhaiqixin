@@ -1,0 +1,19 @@
+id: protocol_focus_goal
+name: 专注目标
+category: state
+priority: 75
+source:
+  type: product_rule
+  domain: 目标匹配
+condition:
+  state.goal: focus
+effects:
+  prefer:
+    - focusing
+    - sound
+    - refreshing
+  avoid:
+    - relaxing
+    - sleep_inducing
+  constraints:
+    max_intensity_pct: 70

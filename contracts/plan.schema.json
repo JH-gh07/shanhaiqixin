@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OPC Plan",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "description": "plan_xxx" },
+    "context_id": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "ready", "completed", "cancelled", "failed"]
+    },
+    "title": { "type": "string" },
+    "summary": { "type": "string" },
+    "duration_sec": { "type": "integer" },
+    "matched_protocols": { "type": "array", "items": { "type": "string" } },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step_id": { "type": "string" },
+          "skill_id": { "type": "string" },
+          "order": { "type": "integer" },
+          "duration_sec": { "type": "integer" },
+          "parameters": { "type": "object" },
+          "reason_codes": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["skill_id", "order", "duration_sec"]
+      }
+    }
+  },
+  "required": ["id", "status", "steps"]
+}

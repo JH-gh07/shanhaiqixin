@@ -1,0 +1,21 @@
+id: protocol_sleep_prepare
+name: 睡前准备
+category: state
+priority: 90
+source:
+  type: expert_experience
+  domain: 睡眠节律
+condition:
+  state.goal: sleep_prepare
+effects:
+  prefer:
+    - low_stimulation
+    - relaxing
+    - sound
+    - gentle_breathing
+  avoid:
+    - high_stimulation
+    - energetic
+    - refreshing
+  constraints:
+    max_intensity_pct: 35

@@ -1,0 +1,15 @@
+id: protocol_autumn
+name: 秋季收敛调摄
+category: seasonal
+priority: 30
+source:
+  type: traditional_theory
+  domain: 四时养生
+condition:
+  time.season: autumn
+effects:
+  prefer:
+    - relaxing
+    - low_stimulation
+  avoid: []
+  constraints: {}

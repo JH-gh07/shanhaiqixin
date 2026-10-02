@@ -1,0 +1,21 @@
+id: protocol_morning
+name: 清晨温和唤醒
+category: time
+priority: 60
+source:
+  type: traditional_theory
+  domain: 因时制宜
+condition:
+  time.period:
+    - early_morning
+    - morning
+effects:
+  prefer:
+    - refreshing
+    - gentle
+    - movement
+    - breathing
+  avoid:
+    - high_stimulation
+  constraints:
+    max_intensity_pct: 60
