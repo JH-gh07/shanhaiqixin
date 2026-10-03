@@ -132,6 +132,7 @@
     <header class="page-head"><span class="page-title">我的</span></header>
     <section class="card menu">
       <div class="menu-item demo-entry" id="btn-demo-entry"><span class="demo-entry-dot"></span>Demo 演示模式 <span class="chev">›</span></div>
+      <button class="menu-item guide-entry" id="btn-guide-entry" type="button"><span><span class="guide-entry-mark">引</span>新手导引</span><span class="chev">重新观看 ›</span></button>
       <div class="menu-item">用户资料 <span class="chev">›</span></div>
       <div class="menu-item">设备管理 <span class="chev">›</span></div>
       <div class="menu-item">偏好设置 <span class="chev">›</span></div>
@@ -271,6 +272,36 @@
     <button class="tab" data-tab="history"><span class="tab-icon">历</span>历程</button>
     <button class="tab" data-tab="me"><span class="tab-icon">我</span>我的</button>
   </nav>
+
+  <!-- 首次使用导引：四块遮罩围出真实可点击区域，不复制业务控件 -->
+  <div class="guide-layer hidden" id="guide-layer" aria-hidden="true">
+    <div class="guide-mask" data-guide-mask="top"></div>
+    <div class="guide-mask" data-guide-mask="right"></div>
+    <div class="guide-mask" data-guide-mask="bottom"></div>
+    <div class="guide-mask" data-guide-mask="left"></div>
+    <div class="guide-highlight" id="guide-highlight" aria-hidden="true"></div>
+    <section class="guide-card" id="guide-card" role="dialog" aria-modal="false" aria-labelledby="guide-title" aria-describedby="guide-copy" tabindex="-1">
+      <div class="guide-card-top">
+        <span class="guide-kicker" id="guide-kicker">初识山海栖心</span>
+        <button class="guide-skip" id="guide-skip" type="button">跳过</button>
+      </div>
+      <div class="guide-seal" aria-hidden="true">栖</div>
+      <h2 id="guide-title">跟着此刻，找到适合自己的节奏</h2>
+      <p id="guide-copy">用一分钟认识状态、建议、调摄与历程。</p>
+      <div class="guide-preview hidden" id="guide-preview" aria-label="呼吸节奏与练习进度演示">
+        <div class="guide-breath"><span>吸</span></div>
+        <div class="guide-preview-copy"><strong>呼吸节奏</strong><span>圆环提示吸气与呼气</span></div>
+        <div class="guide-demo-progress"><i></i></div>
+        <span class="guide-demo-note">导引预览 · 不计入历程</span>
+      </div>
+      <p class="guide-instruction hidden" id="guide-instruction"></p>
+      <div class="guide-actions">
+        <button class="guide-back" id="guide-back" type="button">上一步</button>
+        <span class="guide-count" id="guide-count" aria-live="polite">1 / 9</span>
+        <button class="guide-next" id="guide-next" type="button">开始导引</button>
+      </div>
+    </section>
+  </div>
 </div>
 <script src="app.js"></script>
 </body>

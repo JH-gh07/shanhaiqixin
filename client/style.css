@@ -365,6 +365,91 @@ body {
 .demo-footer .primary { flex: 1; }
 .primary.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
 
+/* ============ 首次使用导引 ============ */
+button.menu-item { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.guide-entry { color: var(--teal); }
+.guide-entry-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; margin-right: 8px; border: 1px solid rgba(61,90,82,.35); border-radius: 7px;
+  font: 12px var(--serif); color: var(--teal); background: rgba(61,90,82,.06); vertical-align: -1px;
+}
+.guide-entry .chev { font-size: 11px; font-weight: 400; }
+
+.guide-layer { position: fixed; inset: 0; z-index: 300; pointer-events: none; }
+.guide-layer.hidden { display: none; }
+.guide-mask {
+  position: fixed; z-index: 0; background: rgba(31, 39, 34, .72); pointer-events: auto;
+  transition: top .28s ease, left .28s ease, width .28s ease, height .28s ease;
+}
+.guide-highlight {
+  position: fixed; z-index: 1; border: 1px solid rgba(236,225,188,.92); border-radius: 16px;
+  box-shadow: 0 0 0 3px rgba(236,225,188,.18), 0 14px 38px rgba(16,28,22,.24);
+  pointer-events: auto; transition: top .28s ease, left .28s ease, width .28s ease, height .28s ease, opacity .2s ease;
+}
+.guide-highlight.interactive { pointer-events: none; animation: guide-pulse 1.8s ease-in-out infinite; }
+.guide-layer.is-centered .guide-highlight { opacity: 0; }
+.guide-card {
+  position: fixed; z-index: 2; width: min(380px, calc(100vw - 28px)); padding: 20px 20px 18px;
+  color: var(--ink); background:
+    radial-gradient(circle at 84% 12%, rgba(183,160,106,.13), transparent 34%),
+    linear-gradient(155deg, rgba(255,253,246,.99), rgba(244,238,221,.99));
+  border: 1px solid rgba(213,203,180,.95); border-radius: 20px;
+  box-shadow: 0 24px 70px rgba(20,30,24,.3); pointer-events: auto; outline: none;
+  animation: guide-arrive .32s cubic-bezier(.2,.8,.2,1) both;
+}
+.guide-card:focus-visible { box-shadow: 0 0 0 3px rgba(236,225,188,.55), 0 24px 70px rgba(20,30,24,.3); }
+.guide-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.guide-kicker { font-size: 10px; color: var(--ochre); letter-spacing: 2px; font-weight: 600; }
+.guide-skip { min-width: 44px; min-height: 36px; margin: -8px -8px -8px 0; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.guide-seal {
+  position: absolute; right: 22px; top: 51px; display: flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border: 1px solid rgba(168,64,47,.25); border-radius: 11px;
+  color: rgba(168,64,47,.56); font: 18px var(--serif); transform: rotate(-4deg);
+}
+.guide-card h2 { max-width: calc(100% - 48px); margin: 0 0 9px; font: 600 21px/1.42 var(--serif); letter-spacing: .5px; color: var(--teal-deep); }
+.guide-card > p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.75; }
+.guide-instruction { margin-top: 10px !important; padding: 8px 10px; border-left: 2px solid var(--gold); background: rgba(183,160,106,.09); color: var(--ochre) !important; font-size: 12px !important; }
+.guide-preview {
+  display: grid; grid-template-columns: 52px 1fr; gap: 5px 12px; align-items: center;
+  margin-top: 14px; padding: 12px; border: 1px solid rgba(61,90,82,.15); border-radius: 15px; background: rgba(255,255,255,.5);
+}
+.guide-preview.hidden { display: none; }
+.guide-breath {
+  grid-row: span 2; display: flex; align-items: center; justify-content: center; width: 50px; height: 50px;
+  border: 1px solid rgba(61,90,82,.25); border-radius: 50%; color: var(--teal); font: 18px var(--serif);
+  background: radial-gradient(circle, rgba(61,90,82,.14), rgba(61,90,82,.02) 68%); animation: guide-breathe 4s ease-in-out infinite;
+}
+.guide-preview-copy { display: flex; flex-direction: column; line-height: 1.45; }
+.guide-preview-copy strong { color: var(--ink); font-size: 13px; font-weight: 600; }
+.guide-preview-copy span { color: var(--muted); font-size: 10px; }
+.guide-demo-progress { height: 4px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.guide-demo-progress i { display: block; width: 58%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--teal), var(--gold)); }
+.guide-demo-note { grid-column: 1 / -1; color: var(--muted); font-size: 10px; text-align: right; }
+.guide-actions { display: grid; grid-template-columns: 82px 1fr 112px; align-items: center; gap: 8px; margin-top: 18px; }
+.guide-back, .guide-next { min-height: 42px; border-radius: 12px; cursor: pointer; font-size: 13px; }
+.guide-back { border: 1px solid var(--line); background: rgba(255,255,255,.6); color: var(--ink-soft); }
+.guide-back:disabled { opacity: 0; pointer-events: none; }
+.guide-next { border: 0; background: var(--teal); color: #fff; font-family: var(--serif); letter-spacing: 1px; }
+.guide-next.hidden { display: none; }
+.guide-count { color: var(--muted); font: 11px/1 var(--serif); text-align: center; letter-spacing: 1px; }
+.guide-back:focus-visible, .guide-next:focus-visible, .guide-skip:focus-visible, .guide-entry:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+@keyframes guide-arrive { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes guide-pulse { 50% { box-shadow: 0 0 0 7px rgba(236,225,188,.2), 0 14px 38px rgba(16,28,22,.24); } }
+@keyframes guide-breathe { 0%, 100% { transform: scale(.86); } 50% { transform: scale(1.05); } }
+
+@media (max-width: 380px) {
+  .guide-card { padding: 17px 16px 15px; }
+  .guide-card h2 { font-size: 19px; }
+  .guide-actions { grid-template-columns: 72px 1fr 104px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-mask, .guide-highlight { transition: none; }
+  .guide-card, .guide-highlight.interactive, .guide-breath { animation: none; }
+}
+
 /* ============ 桌面端模拟手机壳 ============ */
 @media (min-width: 520px) {
   body { background: #e7e0d0; overflow: hidden; }

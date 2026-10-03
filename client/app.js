@@ -732,6 +732,307 @@ function themePicker() {
   }));
 }
 
+// ============ 首次使用导引 ============
+const GUIDE_STORAGE_KEY = "shanhai-qixin:onboarding:v1";
+const GUIDE_STEPS = [
+  {
+    id: "welcome", kicker: "初识山海栖心", title: "跟着此刻，找到适合自己的节奏",
+    copy: "用一分钟认识状态、建议、调摄与历程。导引只展示界面，不会创建练习或写入历程。",
+    next: "开始导引",
+  },
+  {
+    id: "observation", route: "home", target: "#metrics .metric:first-child", kicker: "第一步 · 观此刻",
+    title: "先看身体发来的信号", copy: "这里汇总本次实际使用的设备指标。模拟脉搏会明确标注，只用于演示状态变化，不作诊断。",
+  },
+  {
+    id: "advice", route: "home", target: ".card.plan .advice", kicker: "第二步 · 取一事",
+    title: "建议先告诉你现在做什么", copy: "行动、时长与宜忌保持在首屏；更完整的依据默认折叠，避免信息一次涌入。",
+  },
+  {
+    id: "evidence-trigger", route: "home", target: "#btn-why", kicker: "第三步 · 查其据",
+    title: "每项建议都可以向下追溯", copy: "请直接点击高亮的“查看依据”，亲自展开本次建议的来源。",
+    instruction: "点击高亮区域继续", interactive: true,
+  },
+  {
+    id: "evidence-detail", route: "home", target: "#why-detail .evidence-section:first-child", kicker: "依据已展开",
+    title: "三层信息，各回答一个问题", copy: "当前依据说明这次用了什么信息；文献来源给出原文定位；建议逻辑解释它们如何导向动作、时长与强度。",
+    next: "继续认识",
+  },
+  {
+    id: "practice", route: "home", target: '.tab[data-tab="adjust"]', kicker: "第四步 · 行调摄",
+    title: "从“调摄”进入正式练习", copy: "正式练习中，步骤进度回答完成了多少，呼吸圆环提示当前吸气或呼气；暂停时计时、动画与音频同步暂停。",
+    preview: true,
+  },
+  {
+    id: "history", route: "history", target: "#view-history .stats-grid", kicker: "第五步 · 见历程",
+    title: "完成与中途结束都会留下真实记录", copy: "这里汇总次数、实际时长和已提交的评分；没有反馈时会明确显示“未反馈”，不会补造数据。",
+  },
+  {
+    id: "demo-modes", route: "me", target: "#dm-modes", kicker: "第六步 · 试变化",
+    title: "模拟状态从“我的”进入", copy: "五种用户状态模式会同时更新模拟脉搏率、波幅和首页 Watch，方便演示整条联动链路。",
+    prepare: "demo",
+  },
+  {
+    id: "finish", kicker: "导引完成", title: "现在，可以从一件小事开始",
+    copy: "你可以随时在“我的 → 新手导引”重新观看。退出后会回到开始导引前的页面。",
+    next: "完成导引",
+  },
+];
+
+const guide = {
+  active: false,
+  index: 0,
+  target: null,
+  targetHandler: null,
+  origin: null,
+  renderToken: 0,
+  positionFrame: 0,
+};
+
+function setWhyExpanded(open) {
+  const detail = $("why-detail");
+  const button = $("btn-why");
+  if (!detail || !button) return;
+  detail.classList.toggle("hidden", !open);
+  button.setAttribute("aria-expanded", String(open));
+  button.innerHTML = `${open ? "收起依据" : "查看依据"} <span class="chev">${open ? "⌃" : "⌄"}</span>`;
+}
+
+function activeTabName() {
+  return document.querySelector(".tab.active")?.dataset.tab || "home";
+}
+
+function guideStorage(outcome) {
+  try {
+    if (outcome) localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify({ outcome, completed_at: new Date().toISOString() }));
+    return localStorage.getItem(GUIDE_STORAGE_KEY);
+  } catch (_) {
+    return null;
+  }
+}
+
+function clearGuideTargetHandler() {
+  if (guide.target && guide.targetHandler) guide.target.removeEventListener("click", guide.targetHandler);
+  guide.target = null;
+  guide.targetHandler = null;
+}
+
+function appViewportBounds() {
+  const app = document.querySelector(".app").getBoundingClientRect();
+  return {
+    left: Math.max(0, app.left), top: Math.max(0, app.top),
+    right: Math.min(window.innerWidth, app.right), bottom: Math.min(window.innerHeight, app.bottom),
+  };
+}
+
+function setGuideMasks(rect) {
+  const masks = Object.fromEntries([...document.querySelectorAll("[data-guide-mask]")].map((el) => [el.dataset.guideMask, el]));
+  const viewport = appViewportBounds();
+  const top = Math.max(viewport.top, rect.top);
+  const left = Math.max(viewport.left, rect.left);
+  const right = Math.min(viewport.right, rect.right);
+  const bottom = Math.min(viewport.bottom, rect.bottom);
+  const styles = {
+    top: [viewport.left, viewport.top, viewport.right - viewport.left, Math.max(0, top - viewport.top)],
+    right: [right, top, Math.max(0, viewport.right - right), Math.max(0, bottom - top)],
+    bottom: [viewport.left, bottom, viewport.right - viewport.left, Math.max(0, viewport.bottom - bottom)],
+    left: [viewport.left, top, Math.max(0, left - viewport.left), Math.max(0, bottom - top)],
+  };
+  Object.entries(styles).forEach(([name, values]) => {
+    const [x, y, width, height] = values;
+    Object.assign(masks[name].style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+  });
+}
+
+function positionGuideCard(rect) {
+  const card = $("guide-card");
+  const viewport = appViewportBounds();
+  const gap = 14;
+  const cardRect = card.getBoundingClientRect();
+  let top;
+  if (!rect) {
+    top = viewport.top + Math.max(14, (viewport.bottom - viewport.top - cardRect.height) / 2);
+  } else if (rect.bottom + gap + cardRect.height <= viewport.bottom - 12) {
+    top = rect.bottom + gap;
+  } else if (rect.top - gap - cardRect.height >= viewport.top + 12) {
+    top = rect.top - gap - cardRect.height;
+  } else {
+    top = viewport.bottom - cardRect.height - 14;
+  }
+  const idealLeft = rect ? rect.left + (rect.width - cardRect.width) / 2 : viewport.left + (viewport.right - viewport.left - cardRect.width) / 2;
+  const left = Math.max(viewport.left + 14, Math.min(idealLeft, viewport.right - cardRect.width - 14));
+  Object.assign(card.style, { left: `${left}px`, top: `${Math.max(viewport.top + 12, top)}px` });
+}
+
+function updateGuidePosition() {
+  if (!guide.active) return;
+  cancelAnimationFrame(guide.positionFrame);
+  guide.positionFrame = requestAnimationFrame(() => {
+    const layer = $("guide-layer");
+    const highlight = $("guide-highlight");
+    if (!guide.target) {
+      layer.classList.add("is-centered");
+      const viewport = appViewportBounds();
+      setGuideMasks({ top: viewport.bottom, left: viewport.left, right: viewport.right, bottom: viewport.bottom });
+      positionGuideCard(null);
+      return;
+    }
+    const raw = guide.target.getBoundingClientRect();
+    const pad = 7;
+    const viewport = appViewportBounds();
+    const rect = {
+      top: Math.max(viewport.top + 4, raw.top - pad), left: Math.max(viewport.left + 4, raw.left - pad),
+      right: Math.min(viewport.right - 4, raw.right + pad), bottom: Math.min(viewport.bottom - 4, raw.bottom + pad),
+    };
+    rect.width = Math.max(0, rect.right - rect.left);
+    rect.height = Math.max(0, rect.bottom - rect.top);
+    layer.classList.remove("is-centered");
+    Object.assign(highlight.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+    setGuideMasks(rect);
+    positionGuideCard(rect);
+  });
+}
+
+async function waitForGuideTarget(selector, token) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (!guide.active || token !== guide.renderToken) return null;
+    const target = document.querySelector(selector);
+    if (target && target.getClientRects().length) return target;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return null;
+}
+
+async function prepareGuideStep(step) {
+  if (step.prepare !== "demo") $("demo-overlay").classList.add("hidden");
+  if (step.route) switchTab(step.route);
+  if (step.id === "evidence-trigger") setWhyExpanded(false);
+  if (step.id === "evidence-detail") setWhyExpanded(true);
+  if (step.prepare === "demo") {
+    $("demo-overlay").classList.remove("hidden");
+    try { await loadDemo(); } catch (_) { /* 目标等待会在超时后安全跳过此步 */ }
+  }
+}
+
+async function showGuideStep() {
+  if (!guide.active) return;
+  const token = ++guide.renderToken;
+  const step = GUIDE_STEPS[guide.index];
+  clearGuideTargetHandler();
+  await prepareGuideStep(step);
+  if (!guide.active || token !== guide.renderToken) return;
+
+  $("guide-kicker").textContent = step.kicker;
+  $("guide-title").textContent = step.title;
+  $("guide-copy").textContent = step.copy;
+  $("guide-count").textContent = `${guide.index + 1} / ${GUIDE_STEPS.length}`;
+  $("guide-back").disabled = guide.index === 0;
+  $("guide-next").textContent = step.next || "下一步";
+  $("guide-next").classList.toggle("hidden", Boolean(step.interactive));
+  $("guide-preview").classList.toggle("hidden", !step.preview);
+  $("guide-instruction").textContent = step.instruction || "";
+  $("guide-instruction").classList.toggle("hidden", !step.instruction);
+  $("guide-highlight").classList.toggle("interactive", Boolean(step.interactive));
+
+  if (step.target) {
+    const target = await waitForGuideTarget(step.target, token);
+    if (!target) {
+      guide.index = Math.min(guide.index + 1, GUIDE_STEPS.length - 1);
+      showGuideStep();
+      return;
+    }
+    guide.target = target;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 20 : 260));
+    if (step.interactive) {
+      guide.targetHandler = () => setTimeout(() => {
+        if (guide.active && GUIDE_STEPS[guide.index].id === step.id) nextGuideStep();
+      }, 180);
+      target.addEventListener("click", guide.targetHandler);
+    }
+  }
+
+  updateGuidePosition();
+  requestAnimationFrame(() => (step.interactive ? guide.target : $("guide-card"))?.focus({ preventScroll: true }));
+}
+
+function startGuide({ force = false } = {}) {
+  if (guide.active || (!force && guideStorage())) return;
+  guide.active = true;
+  guide.index = 0;
+  guide.origin = {
+    tab: activeTabName(),
+    scrollTop: $("view-" + activeTabName())?.scrollTop || 0,
+    windowY: window.scrollY,
+    evidenceOpen: !$("why-detail").classList.contains("hidden"),
+  };
+  $("detail-overlay").classList.add("hidden");
+  $("plan-overlay").classList.add("hidden");
+  $("immersive-overlay").classList.add("hidden");
+  $("demo-overlay").classList.add("hidden");
+  switchTab("home");
+  setWhyExpanded(false);
+  $("guide-layer").classList.remove("hidden");
+  $("guide-layer").setAttribute("aria-hidden", "false");
+  document.body.classList.add("guide-open");
+  showGuideStep();
+}
+
+function finishGuide(outcome) {
+  if (!guide.active) return;
+  const origin = guide.origin;
+  guide.active = false;
+  guide.renderToken += 1;
+  clearGuideTargetHandler();
+  guideStorage(outcome);
+  $("guide-layer").classList.add("hidden");
+  $("guide-layer").setAttribute("aria-hidden", "true");
+  $("demo-overlay").classList.add("hidden");
+  document.body.classList.remove("guide-open");
+  setWhyExpanded(origin.evidenceOpen);
+  switchTab(origin.tab);
+  requestAnimationFrame(() => {
+    const view = $("view-" + origin.tab);
+    if (view) view.scrollTop = origin.scrollTop;
+    window.scrollTo(0, origin.windowY);
+    const returnFocus = origin.tab === "me" ? $("btn-guide-entry") : document.querySelector(`.tab[data-tab="${origin.tab}"]`);
+    returnFocus?.focus({ preventScroll: true });
+  });
+}
+
+function nextGuideStep() {
+  if (!guide.active) return;
+  if (guide.index === GUIDE_STEPS.length - 1) {
+    finishGuide("completed");
+    return;
+  }
+  guide.index += 1;
+  showGuideStep();
+}
+
+function previousGuideStep() {
+  if (!guide.active || guide.index === 0) return;
+  guide.index -= 1;
+  showGuideStep();
+}
+
+function initGuide() {
+  $("guide-next").addEventListener("click", nextGuideStep);
+  $("guide-back").addEventListener("click", previousGuideStep);
+  $("guide-skip").addEventListener("click", () => finishGuide("skipped"));
+  $("btn-guide-entry").addEventListener("click", () => startGuide({ force: true }));
+  window.addEventListener("resize", updateGuidePosition);
+  document.addEventListener("scroll", updateGuidePosition, true);
+  document.addEventListener("keydown", (event) => {
+    if (!guide.active) return;
+    if (event.key === "Escape") finishGuide("skipped");
+    else if (event.key === "ArrowLeft") previousGuideStep();
+    else if (event.key === "ArrowRight" && !GUIDE_STEPS[guide.index].interactive) nextGuideStep();
+  });
+  const force = new URLSearchParams(window.location.search).get("guide") === "1";
+  if (force || !guideStorage()) setTimeout(() => startGuide({ force }), 260);
+}
+
 // ============ 初始化 ============
-loadHome();
-loadHistory();
+Promise.allSettled([loadHome(), loadHistory()]).then(initGuide);
