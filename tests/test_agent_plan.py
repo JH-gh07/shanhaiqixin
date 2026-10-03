@@ -126,6 +126,15 @@ def test_input_contract_matches_registry_describe(container):
         assert set(s["duration_sec"]) == {"min", "max", "default"}
 
 
+def test_breathing_plan_includes_optional_soundscape(container):
+    ctx = _context(container)
+    proto = container.protocol_engine.match(ctx)
+    parameters = container.registry.get("skill_movement_breathing_001").plan(ctx, proto)
+    assert parameters["ambient_file"].endswith(".mp3")
+    assert parameters["ambient_volume_pct"] == 18
+    assert parameters["breath_cues"] is True
+
+
 # --------------------------------------------------------------------------- #
 # _extract_json 鲁棒性
 # --------------------------------------------------------------------------- #
@@ -322,3 +331,10 @@ def test_end_to_end_http_rule_path(container):
     for s in plan["steps"]:
         cat = s["skill_id"].split("_")[1]
         assert cat not in avoid
+
+    execution_response = client.post("/api/v1/executions", json={"plan_id": plan["id"], "speed": 600})
+    assert execution_response.status_code == 200
+    execution = execution_response.json()["data"]
+    assert execution["id"]
+    assert execution["execution_id"] == execution["id"]
+    client.post(f"/api/v1/executions/{execution['id']}/actions", json={"action": "stop"})

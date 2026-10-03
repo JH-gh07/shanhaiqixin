@@ -13,7 +13,14 @@ from ..base import BaseSkill
 
 class MovementSkill(BaseSkill):
     EXERCISES = {
-        "breathing_001": {"name": "基础慢呼吸", "breath_cycle_sec": 10, "mode": "gentle"},
+        "breathing_001": {
+            "name": "基础慢呼吸",
+            "breath_cycle_sec": 10,
+            "mode": "gentle",
+            "ambient_file": "M010_riverside-retreat-master.mp3",
+            "ambient_volume_pct": 18,
+            "breath_cues": True,
+        },
         "breathing_002": {"name": "静坐观息", "breath_cycle_sec": 12, "mode": "meditation"},
     }
 
@@ -43,6 +50,9 @@ class MovementSkill(BaseSkill):
             "duration_sec": duration,
             "breath_cycle_sec": exercise["breath_cycle_sec"],
             "mode": exercise["mode"],
+            "ambient_file": exercise["ambient_file"],
+            "ambient_volume_pct": exercise["ambient_volume_pct"],
+            "breath_cues": exercise["breath_cues"],
         }
 
     def execute(self, parameters: dict, context: Any) -> dict:

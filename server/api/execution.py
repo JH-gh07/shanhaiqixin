@@ -38,7 +38,11 @@ async def create_execution(req: ExecutionCreateRequest, request: Request):
             session.status = "executing"
             container.store.update_session(session)
 
-    return ok(execution.model_dump())
+    data = execution.model_dump()
+    # Keep one release of compatibility with the previous browser client,
+    # which read `execution_id` before the API began returning full objects.
+    data["execution_id"] = execution.id
+    return ok(data)
 
 
 @router.get("/executions/{execution_id}")

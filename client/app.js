@@ -17,14 +17,23 @@ const SCENES = {
 };
 
 let sessionId = null, plan = null, execId = null, pollTimer = null, currentFeedback = {}, currentExecution = null;
+let planLoading = false, feedbackSubmitting = false, completionTimeout = null;
 
 const $ = (id) => document.getElementById(id);
 
 async function api(path, method = "GET", body = null) {
   const opts = { method, headers: { "Content-Type": "application/json" } };
   if (body) opts.body = JSON.stringify(body);
-  const resp = await fetch(API + path, opts);
-  return resp.json();
+  try {
+    const resp = await fetch(API + path, opts);
+    return await resp.json();
+  } catch (_error) {
+    return {
+      success: false,
+      data: null,
+      error: { code: "NETWORK_ERROR", message: "无法连接本地服务，请刷新页面后重试。" },
+    };
+  }
 }
 
 // ============ Tab 切换 ============
@@ -42,6 +51,8 @@ function switchTab(tab) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
   target.scrollTo(0, 0);
   window.scrollTo(0, 0);
+  if (tab !== "adjust") setActionbar({});
+  else if (!$("feedback-section").classList.contains("hidden")) setActionbar({ feedback: true });
   if (tab === "adjust" && !plan) loadAdjustPlan();
   if (tab === "history") loadHistory();
 }
@@ -282,6 +293,150 @@ function artwork(kind) {
 
 let immersiveKind = null, visualSeconds = 0, breathRAF = null, lastFrameTs = 0, immersiveRunning = false, immersivePaused = false;
 let curStepId = null, progressTimer = null, execSpeed = 1, executionSyncedAt = 0;
+let ritualSoundMuted = false, breathAudioContext = null, lastBreathPhase = null;
+let activeBreathCue = null, audioFadeRAF = null, audioRequest = 0, ritualAudioError = false;
+let executionControlPending = false, executionUpdateVersion = 0;
+
+const DEFAULT_BREATH_SOUND = {
+  file: "M010_riverside-retreat-master.mp3",
+  volumePct: 18,
+};
+
+function breathSound(step) {
+  return {
+    file: step?.parameters?.ambient_file || DEFAULT_BREATH_SOUND.file,
+    volumePct: +(step?.parameters?.ambient_volume_pct ?? DEFAULT_BREATH_SOUND.volumePct),
+    cues: step?.parameters?.breath_cues !== false,
+  };
+}
+
+function ensureBreathAudioContext() {
+  if (!breathAudioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) breathAudioContext = new AudioContextClass();
+  }
+  if (breathAudioContext?.state === "suspended") breathAudioContext.resume().catch(() => {});
+  return breathAudioContext;
+}
+
+function stopBreathCue() {
+  if (!activeBreathCue) return;
+  try { activeBreathCue.oscillator.stop(); } catch (_error) { /* cue already ended */ }
+  activeBreathCue.oscillator.disconnect();
+  activeBreathCue.gain.disconnect();
+  activeBreathCue = null;
+}
+
+function playBreathCue(phase) {
+  const sound = breathSound(immersiveModel().step);
+  if (ritualSoundMuted || !sound.cues || !immersiveRunning) return true;
+  const context = breathAudioContext;
+  if (!context) return true; // Background audio still works without Web Audio.
+  if (context.state !== "running") return false;
+  stopBreathCue();
+  const now = context.currentTime;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(phase === "inhale" ? 523.25 : 392, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(phase === "inhale" ? 0.032 : 0.025, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+  oscillator.connect(gain).connect(context.destination);
+  const cue = { oscillator, gain };
+  activeBreathCue = cue;
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    gain.disconnect();
+    if (activeBreathCue === cue) activeBreathCue = null;
+  };
+  oscillator.start(now);
+  oscillator.stop(now + 0.74);
+  return true;
+}
+
+function ritualAudioForStep(step) {
+  if (kindForStep(step) === "breath") return { ...breathSound(step), loop: true };
+  const result = currentExecution?.steps?.find((item) => item.step_id === step?.step_id)?.result;
+  const parameters = result?.file ? result : step?.parameters;
+  if (kindForStep(step) === "sound" && parameters?.file) {
+    return { file: parameters.file, volumePct: parameters.volume_pct ?? 40, loop: false };
+  }
+  return null;
+}
+
+function prepareRitualAudio(userGesture = false) {
+  // Unlock both audio APIs in the click handler, before waiting for the server.
+  if (userGesture) ensureBreathAudioContext();
+  const sound = ritualAudioForStep(immersiveModel().step);
+  const preload = !sound && userGesture
+    ? plan?.steps.map(ritualAudioForStep).find(Boolean) : null;
+  if (!sound && !preload) { pauseRitualAudio(); return; }
+  const settings = sound || preload;
+  const player = $("im-player");
+  const source = `/media/music/${encodeURIComponent(settings.file)}`;
+  if (sound && player.getAttribute("src") === source && !player.paused && player.loop === sound.loop) return;
+  pauseRitualAudio();
+  const request = audioRequest;
+  ritualAudioError = false;
+  if (player.getAttribute("src") !== source || player.error) {
+    player.src = source;
+  }
+  player.loop = settings.loop;
+  const volume = Number(settings.volumePct);
+  const targetVolume = Math.min(1, Math.max(0, (Number.isFinite(volume) ? volume : 18) / 100));
+  player.volume = 0;
+  player.muted = ritualSoundMuted || Boolean(preload);
+  player.play().then(() => {
+    if (request !== audioRequest) return;
+    if (preload) { player.pause(); player.muted = ritualSoundMuted; return; }
+    const started = performance.now();
+    const fade = (now) => {
+      if (request !== audioRequest) return;
+      const progress = Math.min(1, (now - started) / 800);
+      player.volume = targetVolume * progress;
+      audioFadeRAF = progress < 1 ? requestAnimationFrame(fade) : null;
+    };
+    audioFadeRAF = requestAnimationFrame(fade);
+  }).catch((error) => {
+    if (request !== audioRequest || error.name === "AbortError" || preload) return;
+    ritualAudioError = true;
+    updateSoundControl();
+  });
+}
+
+function pauseRitualAudio() {
+  audioRequest += 1;
+  if (audioFadeRAF) cancelAnimationFrame(audioFadeRAF);
+  audioFadeRAF = null;
+  $("im-player").pause();
+  stopBreathCue();
+  lastBreathPhase = null;
+}
+
+function updateSoundControl() {
+  const button = document.querySelector('[data-action="ritual-mute"]');
+  if (!button) return;
+  const sound = ritualAudioForStep(immersiveModel().step);
+  const retry = sound && !ritualSoundMuted && ritualAudioError;
+  button.disabled = !sound;
+  button.classList.toggle("is-muted", ritualSoundMuted);
+  button.setAttribute("aria-pressed", String(ritualSoundMuted));
+  button.setAttribute("aria-label", !sound ? "此步骤无音频" : retry ? "重试声音播放" : ritualSoundMuted ? "开启声音" : "关闭声音");
+  const label = document.getElementById("ritual-sound-label");
+  if (label) label.textContent = !sound ? "无音频" : ritualSoundMuted ? "已静音" : retry ? "点按重试声音" : immersiveKind === "breath" && sound.cues ? "音景＋提示" : "声音";
+}
+
+function toggleRitualSound() {
+  if (!ritualAudioForStep(immersiveModel().step)) return;
+  if (!ritualAudioError || ritualSoundMuted) ritualSoundMuted = !ritualSoundMuted;
+  ritualAudioError = false;
+  $("im-player").muted = ritualSoundMuted;
+  stopBreathCue();
+  lastBreathPhase = null;
+  if (!ritualSoundMuted && immersiveRunning) prepareRitualAudio(true);
+  updateSoundControl();
+}
 
 function breathTiming(step) {
   const cycle = Math.max(4, +(step?.parameters?.breath_cycle_sec || 8));
@@ -292,6 +447,7 @@ function breathTiming(step) {
 
 function renderImmersiveScreen({ kind, step, index, count, title, subtitle, source }) {
   const r = RITUALS[kind];
+  if (immersiveKind !== kind) lastBreathPhase = null;
   immersiveKind = kind;
   const name = step?.parameters?.name || r.label;
   const timing = breathTiming(step);
@@ -299,7 +455,7 @@ function renderImmersiveScreen({ kind, step, index, count, title, subtitle, sour
   return `<section class="immersive-screen ritual-${kind}">
     <header class="ritual-topbar"><button class="ritual-icon" data-action="leave-immersive" aria-label="返回">${icon("back")}</button><div class="ritual-page-title">${r.label}<span>山海调摄</span></div><button class="ritual-icon" data-action="theme" aria-label="主题"><span class="theme-mini"></span></button></header>
     <div class="ritual-body"><div class="ritual-intro"><div class="ritual-eyebrow">${r.en}</div><h1>${r.title}</h1><p>${r.copy}</p></div><div class="ritual-art" aria-hidden="true">${artwork(kind)}</div><div class="ritual-guidance"><span class="ritual-phase" id="ritual-phase">准备好，再开始</span><p id="ritual-instruction">${kind === "breath" ? `吸气 ${timing.inhale} 秒 · 呼气 ${timing.exhale} 秒 · 不屏息` : "舒服就好，不用追求任何效果"}</p></div><button class="ritual-guide-button" data-action="ritual-guide" aria-label="练习引导">${icon("leaf")} 练习引导 ${icon("chevron")}</button></div>
-    <footer class="ritual-player"><div class="player-track"><span class="track-symbol">${icon(r.icon)}</span><div><strong id="track-name">${esc(name)}</strong><span id="track-caption">${count > 1 ? `${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")} · ${speedLabel}` : `独立练习 · ${speedLabel}`}</span></div><button class="ritual-icon" data-action="ritual-options" aria-label="设置">${icon("settings")}</button></div><div class="player-controls"><button class="ritual-icon" data-action="previous-step" aria-label="上一个">${icon("previous")}</button><button class="player-play" id="ritual-play" data-action="ritual-play" aria-label="开始疗愈">${icon("play")}</button><button class="ritual-icon" data-action="next-step" aria-label="下一个">${icon("next")}</button></div><div class="player-footer"><button class="player-text-button" data-action="ritual-mute" aria-label="声音" aria-pressed="false">${icon("sound")}<span id="ritual-sound-label">声音</span></button><span class="player-state" id="player-state">等待开始</span><button class="player-text-button" data-action="finish" aria-label="结束疗愈并反馈">结束 ${icon("check")}</button></div><div class="player-progress"><div class="progress-label"><span>当前步骤</span><span id="player-percent">0%</span></div><input id="ritual-seek" type="range" min="0" max="100" step="1" value="0" aria-label="当前步骤进度" disabled><div class="player-times"><span id="player-elapsed">00:00</span><span id="player-duration">${fmtTimer(step?.duration_sec || 0)}</span></div></div></footer>
+    <footer class="ritual-player"><div class="player-track"><span class="track-symbol">${icon(r.icon)}</span><div><strong id="track-name">${esc(name)}</strong><span id="track-caption">${count > 1 ? `${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")} · ${speedLabel}` : `独立练习 · ${speedLabel}`}</span></div><button class="ritual-icon" data-action="ritual-options" aria-label="设置">${icon("settings")}</button></div><div class="player-controls"><button class="ritual-icon" data-action="previous-step" aria-label="上一个">${icon("previous")}</button><button class="player-play" id="ritual-play" data-action="ritual-play" aria-label="开始疗愈">${icon("play")}</button><button class="ritual-icon" data-action="next-step" aria-label="下一个">${icon("next")}</button></div><div class="player-footer"><button class="player-text-button" data-action="ritual-mute" aria-label="关闭声音" aria-pressed="false">${icon("sound")}<span id="ritual-sound-label">${kind === "breath" ? "音景＋提示" : "声音"}</span></button><span class="player-state" id="player-state">等待开始</span><button class="player-text-button" data-action="finish" aria-label="结束疗愈并反馈">结束 ${icon("check")}</button></div><div class="player-progress"><div class="progress-label"><span>当前步骤</span><span id="player-percent">0%</span></div><input id="ritual-seek" type="range" min="0" max="100" step="1" value="0" aria-label="当前步骤进度" disabled><div class="player-times"><span id="player-elapsed">00:00</span><span id="player-duration">${fmtTimer(step?.duration_sec || 0)}</span></div></div></footer>
   </section>`;
 }
 
@@ -309,21 +465,28 @@ function breathFrame(now) {
   if (immersiveKind === "breath") {
     const timing = breathTiming(immersiveModel().step);
     const cycle = timing.cycle;
-    if (immersiveRunning) visualSeconds += delta;
+    if (immersiveRunning) visualSeconds += delta * execSpeed;
     const t = visualSeconds % cycle, inhaling = t < timing.inhale;
+    const phaseKey = inhaling ? "inhale" : "exhale";
     const phaseDuration = inhaling ? timing.inhale : timing.exhale;
     const progress = inhaling ? t / timing.inhale : (t - timing.inhale) / timing.exhale;
     const core = document.getElementById("breath-core");
     if (core) core.style.transform = `scale(${0.84 + 0.20 * (0.5 - 0.5 * Math.cos((visualSeconds / cycle) * Math.PI * 2))})`;
+    const started = Boolean(currentExecution && currentExecution.status !== "pending");
     const count = document.getElementById("breath-count");
-    if (count) count.textContent = immersiveRunning ? String(Math.max(1, Math.ceil(phaseDuration * (1 - progress)))) : "·";
+    if (count) count.textContent = started ? String(Math.max(1, Math.ceil(phaseDuration * (1 - progress)))) : "·";
     const word = document.getElementById("breath-word");
-    if (word) word.textContent = immersiveRunning ? (inhaling ? "吸" : "呼") : "息";
-    if (immersiveRunning) {
+    if (word) word.textContent = started ? (inhaling ? "吸" : "呼") : "息";
+    if (started) {
       const phase = document.getElementById("ritual-phase");
       if (phase) phase.textContent = inhaling ? "轻轻吸气" : "缓缓呼气";
       const ins = document.getElementById("ritual-instruction");
       if (ins) ins.textContent = inhaling ? "让空气自然进入，不必吸得很深" : "慢慢呼出，肩膀再放松一点";
+    }
+    if (started && immersiveRunning && phaseKey !== lastBreathPhase) {
+      if (playBreathCue(phaseKey)) lastBreathPhase = phaseKey;
+    } else if (!immersiveRunning) {
+      lastBreathPhase = null;
     }
   }
   breathRAF = requestAnimationFrame(breathFrame);
@@ -334,9 +497,12 @@ function stopBreathLoop() { if (breathRAF) { cancelAnimationFrame(breathRAF); br
 function immersiveModel() {
   const steps = plan?.steps || [];
   const ex = currentExecution;
-  let elapsed = ex?.progress ? Math.round((ex.progress || 0) * steps.reduce((n, s) => n + s.duration_sec, 0)) : 0;
+  const currentId = ex?.current_step_id || ex?.steps?.find((item) => item.status === "running")?.step_id;
+  const currentIndex = steps.findIndex((item) => item.step_id === currentId);
+  const elapsed = (ex?.progress || 0) * steps.reduce((n, s) => n + s.duration_sec, 0);
   let index = 0, acc = 0;
   for (let i = 0; i < steps.length; i++) { index = i; acc += steps[i].duration_sec; if (elapsed < acc || i === steps.length - 1) break; }
+  if (currentIndex >= 0) index = currentIndex;
   const step = steps[index];
   return { kind: kindForStep(step), step, index, count: steps.length, source: "real" };
 }
@@ -357,29 +523,43 @@ function updateImmersiveChrome() {
   const speedLabel = execSpeed > 1 ? `演示加速 · ${execSpeed}×` : "正常时长";
   if (cap) cap.textContent = m.count > 1 ? `方案 · 第 ${m.index + 1} / ${m.count} 步 · ${speedLabel}` : `独立练习 · ${speedLabel}`;
   const play = document.getElementById("ritual-play");
-  if (play) play.innerHTML = icon(immersiveRunning ? "pause" : "play");
+  if (play) {
+    play.innerHTML = icon(immersiveRunning ? "pause" : "play");
+    play.disabled = executionControlPending || ["completed", "cancelled"].includes(currentExecution?.status);
+    play.setAttribute("aria-label", immersiveRunning ? "暂停练习" : currentExecution ? "继续练习" : "开始疗愈");
+  }
   const state = document.getElementById("player-state");
   if (state) state.textContent = !currentExecution ? "等待开始" : immersiveRunning ? (execSpeed > 1 ? `演示 ${execSpeed}×` : "正在陪伴你") : "已暂停";
+  updateSoundControl();
   const elapsed = document.getElementById("player-elapsed"), duration = document.getElementById("player-duration");
   if (duration) duration.textContent = fmtTimer(m.step?.duration_sec || 0);
 }
 
 function renderImmersivePlan(planObj, planner) {
   $("immersive-root").innerHTML = renderImmersiveScreen({ ...immersiveModel(), source: "real" });
+  updateImmersiveChrome();
   startBreathLoop();
 }
 
 async function loadAdjustPlan() {
+  if (planLoading) return;
+  planLoading = true;
+  $("adjust-plan").innerHTML = `<div class="empty"><div class="empty-icon">栖</div><p>正在准备调摄方案…</p></div>`;
   try {
     const res = await api("/plans/auto", "POST", {});
-    if (!res.success) return;
+    if (!res.success || !res.data?.plan) throw new Error(res.error?.message || "暂时无法生成方案，请重试。");
     sessionId = res.data.session_id;
     plan = res.data.plan;
     execSpeed = res.data.execution_speed || 1;
     currentExecution = null;
+    curStepId = null;
+    visualSeconds = 0;
+    lastBreathPhase = null;
     renderPlanPage(res.data.plan, res.data.planner, res.data.time, res.data.state);
-  } catch (e) {
-    $("adjust-plan").innerHTML = `<div class="empty"><div class="empty-icon">栖</div><p>方案生成中…</p></div>`;
+  } catch (error) {
+    $("adjust-plan").innerHTML = `<div class="empty"><div class="empty-icon">栖</div><p>${esc(error.message || "暂时无法生成方案，请重试。")}</p><button id="btn-plan-retry" class="plan-primary">重新获取方案</button></div>`;
+  } finally {
+    planLoading = false;
   }
 }
 
@@ -405,6 +585,7 @@ function openImmersive() {
   renderImmersivePlan(plan, "real");
   $("immersive-overlay").classList.remove("hidden");
   if (currentExecution) {
+    syncExecution(currentExecution);
     poll();
     clearInterval(progressTimer);
     progressTimer = setInterval(renderProgress, 100);
@@ -412,9 +593,10 @@ function openImmersive() {
   }
 }
 function leaveImmersive(pauseExecution = true) {
+  const version = ++executionUpdateVersion;
   if (pauseExecution && currentExecution?.status === "running") {
     api(`/executions/${execId}/actions`, "POST", { action: "pause" }).then((res) => {
-      if (res.success) syncExecution(res.data);
+      if (res.success && version === executionUpdateVersion) syncExecution(res.data);
     });
   }
   immersiveRunning = false;
@@ -422,33 +604,44 @@ function leaveImmersive(pauseExecution = true) {
   stopBreathLoop();
   clearInterval(progressTimer); progressTimer = null;
   clearInterval(pollTimer); pollTimer = null;
-  $("im-player").pause();
+  pauseRitualAudio();
   $("immersive-overlay").classList.add("hidden");
 }
 
 document.addEventListener("click", (e) => {
   if (e.target.closest("#btn-plan-start")) openImmersive();
+  else if (e.target.closest("#btn-plan-retry")) loadAdjustPlan();
 });
 async function togglePlay() {
-  if (!currentExecution) { startExecution(); return; }
-  const action = currentExecution.status === "paused" ? "resume" : "pause";
-  const res = await api(`/executions/${execId}/actions`, "POST", { action });
-  if (!res.success) return;
-  syncExecution(res.data);
-  updateImmersiveChrome();
-  if (!immersiveRunning) {
-    $("im-player").pause();
-  } else if ($("im-player").src) {
-    $("im-player").play().catch(() => {});
+  if (executionControlPending || ["completed", "cancelled"].includes(currentExecution?.status)) return;
+  executionControlPending = true;
+  executionUpdateVersion += 1;
+  try {
+    if (!currentExecution) { prepareRitualAudio(true); await startExecution(); return; }
+    const action = currentExecution.status === "paused" ? "resume" : "pause";
+    if (action === "resume") prepareRitualAudio(true);
+    else { immersiveRunning = false; pauseRitualAudio(); }
+    updateImmersiveChrome();
+    const res = await api(`/executions/${execId}/actions`, "POST", { action });
+    if (!res.success) {
+      syncExecution(currentExecution);
+      alert(res.error?.message || "暂时无法更新练习状态，请重试。");
+      return;
+    }
+    syncExecution(res.data);
+    if ($("immersive-overlay").classList.contains("hidden") && res.data.status === "running") leaveImmersive();
+  } finally {
+    executionControlPending = false;
+    updateImmersiveChrome();
   }
 }
 async function startExecution() {
-  const player = $("im-player");
-  player.muted = true; player.play().catch(() => {}); player.pause(); player.muted = false;
   const res = await api("/executions", "POST", { plan_id: plan.id, session_id: sessionId, speed: execSpeed });
-  if (!res.success) return alert(JSON.stringify(res.error));
-  execId = res.data.id;
+  if (!res.success) { pauseRitualAudio(); return alert(res.error?.message || "暂时无法开始，请稍后重试。"); }
+  execId = res.data.id || res.data.execution_id;
+  if (!execId) { pauseRitualAudio(); return alert("执行信息不完整，请刷新页面后重试。"); }
   syncExecution(res.data);
+  if ($("immersive-overlay").classList.contains("hidden")) { leaveImmersive(); return; }
   updateImmersiveChrome();
   renderProgress();
   poll();
@@ -460,37 +653,39 @@ function syncExecution(execution) {
   const previousStep = curStepId;
   currentExecution = execution;
   executionSyncedAt = performance.now();
-  curStepId = execution.current_step_id || curStepId || plan.steps[0]?.step_id || null;
-  immersiveRunning = execution.status === "running";
+  const model = immersiveModel();
+  curStepId = model.step?.step_id || null;
+  const visible = !$("immersive-overlay").classList.contains("hidden");
+  immersiveRunning = execution.status === "running" && visible;
   immersivePaused = execution.status === "paused";
-  if (immersiveKind === "breath") visualSeconds = execution.current_step_elapsed_sec || 0;
-  if (previousStep && curStepId !== previousStep) renderImmersive();
+  const stepChanged = curStepId !== previousStep;
+  if (stepChanged) {
+    if (previousStep) pauseRitualAudio();
+    ritualAudioError = false;
+    lastBreathPhase = null;
+  }
+  if (model.kind === "breath") {
+    const elapsed = execution.current_step_elapsed_sec || 0;
+    visualSeconds = stepChanged || !immersiveRunning ? elapsed : Math.max(visualSeconds, elapsed);
+  }
+  if (visible && (stepChanged || immersiveKind !== model.kind)) renderImmersive();
+  if (!immersiveRunning) pauseRitualAudio();
+  else if (!ritualAudioError) prepareRitualAudio();
 }
 
 function poll() {
   if (pollTimer) clearInterval(pollTimer);
+  let pending = false;
   pollTimer = setInterval(async () => {
+    if (executionControlPending || pending) return;
+    pending = true;
+    const version = executionUpdateVersion;
     const res = await api(`/executions/${execId}`);
-    if (!res.success) return;
+    pending = false;
+    if (!res.success || version !== executionUpdateVersion || executionControlPending) return;
     syncExecution(res.data);
-    const running = res.data.steps.find((s) => s.status === "running");
-    if (running) {
-      if (running.step_id !== curStepId) {
-        curStepId = running.step_id;
-      }
-      const newKind = kindForStep(running);
-      if (newKind !== immersiveKind) renderImmersive();
-      if (running.skill_id === "skill_sound_relax_001" && running.result && running.result.file) {
-        const player = $("im-player");
-        if (player.src.indexOf(running.result.file) === -1) {
-          player.src = `/media/music/${encodeURIComponent(running.result.file)}`;
-          player.volume = (running.result.volume_pct || 40) / 100;
-          if (!immersivePaused) player.play().catch(() => {});
-        }
-      }
-    }
     updateImmersiveChrome();
-    if (res.data.status === "completed") { clearInterval(pollTimer); pollTimer = null; onImmersiveDone(); }
+    if (["completed", "cancelled"].includes(res.data.status)) onImmersiveDone();
   }, 500);
 }
 
@@ -514,14 +709,19 @@ function renderProgress() {
 }
 
 function onImmersiveDone() {
+  if (completionTimeout) return;
+  executionUpdateVersion += 1;
+  clearInterval(pollTimer); pollTimer = null;
   immersiveRunning = false;
   stopBreathLoop();
   clearInterval(progressTimer); progressTimer = null;
-  $("im-player").pause();
-  setTimeout(() => {
+  pauseRitualAudio();
+  completionTimeout = setTimeout(() => {
+    completionTimeout = null;
+    if (!plan) return;
     leaveImmersive(false);
     adjustSections("feedback-section");
-    setActionbar({ feedback: true });
+    setActionbar({ feedback: !$("view-adjust").classList.contains("hidden") });
     buildFeedbackForm();
     loadHistory();
     loadHome();
@@ -529,11 +729,27 @@ function onImmersiveDone() {
 }
 
 async function finishExecution() {
-  if (currentExecution && !["completed", "cancelled"].includes(currentExecution.status)) {
-    const res = await api(`/executions/${execId}/actions`, "POST", { action: "stop" });
-    if (res.success) syncExecution(res.data);
+  if (executionControlPending) return;
+  executionControlPending = true;
+  executionUpdateVersion += 1;
+  immersiveRunning = false;
+  pauseRitualAudio();
+  updateImmersiveChrome();
+  try {
+    if (currentExecution && !["completed", "cancelled"].includes(currentExecution.status)) {
+      const res = await api(`/executions/${execId}/actions`, "POST", { action: "stop" });
+      if (!res.success) {
+        syncExecution(currentExecution);
+        alert(res.error?.message || "暂时无法结束练习，请重试。");
+        return;
+      }
+      syncExecution(res.data);
+    }
+    onImmersiveDone();
+  } finally {
+    executionControlPending = false;
+    updateImmersiveChrome();
   }
-  onImmersiveDone();
 }
 
 function showRitualGuide() {
@@ -547,7 +763,7 @@ document.addEventListener("click", (e) => {
   const act = b.dataset.action;
   if (act === "leave-immersive") leaveImmersive();
   else if (act === "ritual-play") togglePlay();
-  else if (act === "ritual-mute") { const p = $("im-player"); if (p.muted) { p.muted = false; p.play().catch(() => {}); } else { p.muted = true; } const lbl = document.getElementById("ritual-sound-label"); if (lbl) lbl.textContent = p.muted ? "静音" : "声音"; }
+  else if (act === "ritual-mute") toggleRitualSound();
   else if (act === "finish") finishExecution();
   else if (act === "ritual-guide") showRitualGuide();
   else if (act === "previous-step" || act === "next-step") { const m = immersiveModel(); if (m.count > 1 && !currentExecution) { const idx = (m.index + (act === "next-step" ? 1 : -1) + m.count) % m.count; plan.steps.splice(0, plan.steps.length, ...plan.steps.map((s, i) => s)); } }
@@ -556,6 +772,8 @@ document.addEventListener("click", (e) => {
 
 function buildFeedbackForm() {
   currentFeedback = {};
+  $("feedback-message").textContent = "";
+  $("feedback-message").classList.remove("error");
   const box = $("skill-feedback");
   box.innerHTML = "";
   plan.steps.forEach((s) => {
@@ -573,16 +791,52 @@ function buildFeedbackForm() {
 }
 
 $("btn-feedback").addEventListener("click", async () => {
+  if (feedbackSubmitting || !plan) return;
   const skill_feedback = Object.entries(currentFeedback).map(([skill_id, result]) => ({ skill_id, result }));
-  $("btn-feedback").disabled = true;
-  const res = await api("/feedback", "POST", {
-    session_id: sessionId, plan_id: plan.id, execution_id: execId,
-    rating: +$("rating").value, completion: currentExecution?.progress ?? 0, skill_feedback,
-  });
-  if (res.success) {
-    $("btn-feedback").textContent = "已记录 · 感谢体验";
+  feedbackSubmitting = true;
+  const button = $("btn-feedback");
+  button.disabled = true;
+  button.textContent = "正在提交…";
+  $("feedback-message").textContent = "";
+  try {
+    const res = await api("/feedback", "POST", {
+      session_id: sessionId, plan_id: plan.id, execution_id: execId,
+      rating: +$("rating").value, completion: currentExecution?.progress ?? 0, skill_feedback,
+    });
+    if (!res.success) throw new Error(res.error?.message || "反馈暂时未能保存，请重试。");
+    if (completionTimeout) { clearTimeout(completionTimeout); completionTimeout = null; }
+    leaveImmersive(false);
+    $("im-player").removeAttribute("src");
+    $("im-player").load();
+    sessionId = null;
+    plan = null;
+    execId = null;
+    currentExecution = null;
+    curStepId = null;
+    currentFeedback = {};
+    visualSeconds = 0;
+    executionSyncedAt = 0;
+    immersiveKind = null;
+    immersivePaused = false;
+    execSpeed = 1;
+    $("rating").value = "4";
+    $("rating-val").textContent = "4";
+    $("skill-feedback").innerHTML = "";
+    $("feedback-section").classList.add("hidden");
+    $("adjust-plan").classList.remove("hidden");
+    $("feedback-message").textContent = "";
+    $("adjust-message").textContent = "反馈已记录。";
+    setActionbar({});
+    switchTab("adjust");
     loadHistory();
     loadHome();
+  } catch (error) {
+    $("feedback-message").textContent = error.message || "反馈暂时未能保存，请重试。";
+    $("feedback-message").classList.add("error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "提交反馈";
+    feedbackSubmitting = false;
   }
 });
 
@@ -654,8 +908,14 @@ async function loadDemo() {
   if (res.success) renderDemo(res.data);
 }
 
-$("btn-demo-entry").addEventListener("click", () => { $("demo-overlay").classList.remove("hidden"); loadDemo(); });
-$("btn-demo-back").addEventListener("click", () => $("demo-overlay").classList.add("hidden"));
+function setDemoOpen(open) {
+  $("demo-overlay").classList.toggle("hidden", !open);
+  document.body.classList.toggle("demo-open", open);
+  if (open) $("demo-overlay").querySelector(".demo-body").scrollTop = 0;
+}
+
+$("btn-demo-entry").addEventListener("click", () => { setDemoOpen(true); loadDemo(); });
+$("btn-demo-back").addEventListener("click", () => setDemoOpen(false));
 
 document.querySelectorAll("[data-demo-scene]").forEach((b) => b.addEventListener("click", () => demoAction("/demo/scene", { key: b.dataset.demoScene })));
 document.querySelectorAll("[data-advance]").forEach((b) => b.addEventListener("click", () => {
@@ -904,12 +1164,12 @@ async function waitForGuideTarget(selector, token) {
 }
 
 async function prepareGuideStep(step) {
-  if (step.prepare !== "demo") $("demo-overlay").classList.add("hidden");
+  if (step.prepare !== "demo") setDemoOpen(false);
   if (step.route) switchTab(step.route);
   if (step.id === "evidence-trigger") setWhyExpanded(false);
   if (step.id === "evidence-detail") setWhyExpanded(true);
   if (step.prepare === "demo") {
-    $("demo-overlay").classList.remove("hidden");
+    setDemoOpen(true);
     try { await loadDemo(); } catch (_) { /* 目标等待会在超时后安全跳过此步 */ }
   }
 }
@@ -970,7 +1230,7 @@ function startGuide({ force = false } = {}) {
   $("detail-overlay").classList.add("hidden");
   $("plan-overlay").classList.add("hidden");
   $("immersive-overlay").classList.add("hidden");
-  $("demo-overlay").classList.add("hidden");
+  setDemoOpen(false);
   switchTab("home");
   setWhyExpanded(false);
   $("guide-layer").classList.remove("hidden");
@@ -988,7 +1248,7 @@ function finishGuide(outcome) {
   guideStorage(outcome);
   $("guide-layer").classList.add("hidden");
   $("guide-layer").setAttribute("aria-hidden", "true");
-  $("demo-overlay").classList.add("hidden");
+  setDemoOpen(false);
   document.body.classList.remove("guide-open");
   setWhyExpanded(origin.evidenceOpen);
   switchTab(origin.tab);

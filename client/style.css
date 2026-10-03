@@ -207,6 +207,8 @@ body {
 #player { width: 100%; margin-top: 12px; }
 
 .skill-feedback { display: flex; flex-direction: column; gap: 12px; }
+.form-message { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.form-message.error { color: var(--cinnabar); }
 .fb-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .fb-row > span { min-width: 96px; font-weight: 600; }
 .fb-row label { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
@@ -318,7 +320,14 @@ body {
 /* ============ Demo 演示模式 ============ */
 .demo-entry { color: var(--teal); font-weight: 600; }
 .demo-entry-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cinnabar); margin-right: 6px; vertical-align: middle; }
-.demo-body { padding: 16px 16px 20px; }
+#demo-overlay {
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#demo-overlay .detail-head { position: static; flex: 0 0 auto; }
+.demo-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 16px 16px 24px; }
 .world-box { background: linear-gradient(160deg, #587d6d, #436a58); color: #fff; border-radius: 12px; padding: 16px; }
 .world-user { font-size: 18px; font-weight: 700; }
 .world-loc { font-size: 13px; opacity: .85; margin: 2px 0; }
@@ -361,9 +370,14 @@ body {
 .sys-row { display: flex; justify-content: space-between; padding: 6px 0; color: var(--ink-soft); }
 .sys-row b { font-family: ui-monospace, Menlo, monospace; color: var(--teal); font-weight: 600; }
 .sys-row b.replan { color: var(--cinnabar); }
-.demo-footer { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 16px calc(12px + var(--safe-b)); background: var(--paper); border-top: 1px solid var(--line); }
+.demo-footer { flex: 0 0 auto; display: flex; gap: 10px; padding: 12px 16px calc(12px + var(--safe-b)); background: var(--paper); border-top: 1px solid var(--line); }
 .demo-footer .primary { flex: 1; }
 .primary.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+
+/* Demo 使用独立的全屏工作区，避免全局底部控件盖住操作栏。 */
+body.demo-open { overflow: hidden; }
+.demo-open .app > .tabbar,
+.demo-open .app > .actionbar { display: none; }
 
 /* ============ 首次使用导引 ============ */
 button.menu-item { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }

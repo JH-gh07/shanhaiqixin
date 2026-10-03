@@ -15,6 +15,15 @@ from .container import build_container
 
 def create_app() -> FastAPI:
     app = FastAPI(title="OPC 身心疗愈 Demo", version="0.1.0")
+
+    @app.middleware("http")
+    async def prevent_stale_client_assets(request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.endswith((".html", ".js", ".css")):
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],

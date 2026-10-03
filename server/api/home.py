@@ -67,9 +67,26 @@ ADVICE = {
 KNOWLEDGE_DB = Path(__file__).parents[1] / "data/resources/knowledge/index/knowledge.sqlite3"
 
 
-def _excerpt(value: str, limit: int = 150) -> str:
+def _excerpt(value: str, needle: str = "", limit: int = 150) -> str:
     text = re.sub(r"\s+", " ", value).strip()
-    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+    if len(text) <= limit:
+        return text
+    match = text.casefold().find(needle.casefold()) if needle else -1
+    start = max(0, match - limit // 3) if match >= 0 else 0
+    excerpt = text[start : start + limit]
+    return ("…" if start else "") + excerpt.rstrip() + ("…" if start + limit < len(text) else "")
+
+
+# skill_id -> (检索词, 文献角色说明)：让每个能力都挂到索引里对应的文献源
+SKILL_LITERATURE_QUERY = {
+    "skill_sound_relax_001": ("relaxation", "现代音乐干预设计参考"),
+    "skill_movement_breathing_001": ("呼吸", "传统养生文化依据"),
+    "skill_movement_stillness_001": ("养生", "传统养生文化依据"),
+    "skill_time_rest_001": ("子午流注", "子午流注循证综述"),
+    "skill_light_ambient_001": ("时辰", "子午流注循证综述"),
+    "skill_aroma_relax_001": ("养生", "传统养生文化依据"),
+    "skill_food_seasonal_001": ("养生", "传统养生文化依据"),
+}
 
 
 def _literature_sources(raw_steps: list[dict]) -> list[dict]:
@@ -77,10 +94,12 @@ def _literature_sources(raw_steps: list[dict]) -> list[dict]:
     if not KNOWLEDGE_DB.is_file():
         return []
     queries = []
-    skill_ids = {step.get("skill_id") for step in raw_steps}
-    if "skill_sound_relax_001" in skill_ids:
-        queries.append(("relaxation", "现代音乐干预设计参考"))
-    queries.append(("养生", "传统养生文化依据"))
+    for step in raw_steps:
+        pair = SKILL_LITERATURE_QUERY.get(step.get("skill_id"))
+        if pair and pair not in queries:
+            queries.append(pair)
+    if ("养生", "传统养生文化依据") not in queries:
+        queries.append(("养生", "传统养生文化依据"))
     store = KnowledgeStore(KNOWLEDGE_DB)
     sources = []
     seen = set()
@@ -98,7 +117,7 @@ def _literature_sources(raw_steps: list[dict]) -> list[dict]:
                     "source_id": hit["source_id"],
                     "title": hit["title"],
                     "locator": hit["locator"],
-                    "quote": _excerpt(hit["text"]),
+                    "quote": _excerpt(hit["text"], query),
                     "role": role,
                     "evidence_role": hit["evidence_role"],
                 }
@@ -195,7 +214,8 @@ def home(request: Request):
     for s in raw.get("steps", []):
         name = SKILL_DISPLAY.get(s["skill_id"], s["skill_id"])
         steps.append({"name": name, "duration": _min(s["duration_sec"])})
-    if "light" in protocol_result.prefer or shichen_id in ("xu", "hai", "zi", "chou"):
+    has_light_step = any(step.get("skill_id") == "skill_light_ambient_001" for step in raw.get("steps", []))
+    if not has_light_step and ("light" in protocol_result.prefer or shichen_id in ("xu", "hai", "zi", "chou")):
         steps.append({"name": "环境降刺激", "duration": ""})
 
     # --- 第二层：手表（相对个人基线） ---
@@ -243,7 +263,14 @@ def home(request: Request):
                         if world.devices.get(key, False)
                     ) or "无",
                 },
-                {"label": "用户约束", "value": "允许轻活动；未设置香味敏感"},
+                {
+                    "label": "用户约束",
+                    "value": (
+                        ("允许轻活动" if context.constraints.exercise else "不安排运动")
+                        + "；"
+                        + ("香味敏感" if context.constraints.scent_sensitive else "未设置香味敏感")
+                    ),
+                },
             ],
             "sources": _literature_sources(raw.get("steps", [])),
             "logic": (
