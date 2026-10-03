@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "raw_root": "server/data/resources/raw",
+  "sources": [
+    {
+      "source_id": "zhenjiu_dacheng_landing",
+      "work_id": "zhenjiu_dacheng",
+      "title": "針灸大成 10卷（网页说明导出，非原书）",
+      "filename": "File_SSID-12987498_針灸大成_10卷.pdf.pdf",
+      "media_type": "application/pdf",
+      "sha256": "66165cb5b31d7410d02456b074caf5fd37c328a24fe137d10c7b10ebe7593003",
+      "bytes": 379382,
+      "page_count": 4,
+      "language": ["zh-Hant", "en"],
+      "source_type": "landing_page",
+      "evidence_role": "not_a_source",
+      "pilot": false,
+      "extraction_status": "landing_page_only",
+      "completeness": "landing_page_only",
+      "rights": {
+        "status": "unknown",
+        "license": null,
+        "source_page": "https://commons.wikimedia.org/wiki/File:SSID-12987498_%E9%87%9D%E7%81%B8%E5%A4%A7%E6%88%90_10%E5%8D%B7.pdf"
+      },
+      "restore": {"mode": "manual_required", "download_url": null},
+      "domains": ["acupuncture", "ziwuliuzhu"],
+      "safety_tags": ["medical_treatment", "invasive_procedure"],
+      "relations": []
+    },
+    {
+      "source_id": "zunsheng_bajian_naxi",
+      "work_id": "zunsheng_bajian",
+      "title": "遵生八笺",
+      "filename": "NAXI-1491571038847858_遵生八笺.pdf",
+      "media_type": "application/pdf",
+      "sha256": "6bf3ace2477e2dfa9d3220bc2384ea6e7897acbc23fa572f38d1623fd4491d7f",
+      "bytes": 272443904,
+      "page_count": 141,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "complete",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:NAXI-1491571038847858_%E9%81%B5%E7%94%9F%E5%85%AB%E7%AC%BA.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/NAXI-1491571038847858_遵生八笺.pdf"
+      },
+      "domains": ["movement", "food", "seasonal", "lifestyle"],
+      "safety_tags": ["ingestion", "breath_retention", "medical_treatment"],
+      "relations": []
+    },
+    {
+      "source_id": "xiangcheng_ncl_06858",
+      "work_id": "xiangcheng",
+      "title": "香乘（国家图书馆藏二十八卷本）",
+      "filename": "NCL-06858_香乘.pdf",
+      "media_type": "application/pdf",
+      "sha256": "649085b9c7b1c18b13ec676010e728468400bc997da2d93c1864cff184dd3612",
+      "bytes": 143065855,
+      "page_count": 538,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "complete",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:NCL-06858_%E9%A6%99%E4%B9%98.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/NCL-06858_香乘.pdf"
+      },
+      "domains": ["aroma"],
+      "safety_tags": ["allergy", "combustion", "inhalation", "ingestion"],
+      "relations": [{"type": "alternate_edition", "target": "xiangcheng_nlc_book1"}]
+    },
+    {
+      "source_id": "xiangcheng_nlc_book1",
+      "work_id": "xiangcheng",
+      "title": "香乘 第1冊（卷首至卷七）",
+      "filename": "NLC892-411999028025-42922_香乘_第1冊.pdf",
+      "media_type": "application/pdf",
+      "sha256": "c44952a0e11da1ee85c024b42f6aa373a22b714b7aa7b724974990a9abbf5d35",
+      "bytes": 47201472,
+      "page_count": 158,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "partial",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:NLC892-411999028025-42922_%E9%A6%99%E4%B9%98_%E7%AC%AC1%E5%86%8A.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/NLC892-411999028025-42922_香乘_第1冊.pdf"
+      },
+      "domains": ["aroma"],
+      "safety_tags": ["allergy", "combustion", "inhalation", "ingestion"],
+      "relations": [
+        {"type": "partial_of", "target": "xiangcheng"},
+        {"type": "alternate_edition", "target": "xiangcheng_ncl_06858"}
+      ]
+    },
+    {
+      "source_id": "huangdi_neijing_suwen_wdl3044",
+      "work_id": "huangdi_neijing_suwen",
+      "title": "黄帝内经素问（金刻本）",
+      "filename": "The_Su_Wen_of_the_Huangdi_Neijing_(Inner_Classic_of_the_Yellow_Emperor)_WDL3044.pdf",
+      "media_type": "application/pdf",
+      "sha256": "2290ae478e580b8ddeb12f8a6fbb5340652ca8a1593fae05385ab149dbf8ce56",
+      "bytes": 38563010,
+      "page_count": 67,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "complete",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:The_Su_Wen_of_the_Huangdi_Neijing_(Inner_Classic_of_the_Yellow_Emperor)_WDL3044.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/The_Su_Wen_of_the_Huangdi_Neijing_(Inner_Classic_of_the_Yellow_Emperor)_WDL3044.pdf"
+      },
+      "domains": ["ziwuliuzhu", "seasonal", "lifestyle"],
+      "safety_tags": ["medical_treatment"],
+      "relations": []
+    },
+    {
+      "source_id": "bencao_gangmu_book1_ynutcm",
+      "work_id": "bencao_gangmu",
+      "title": "本草綱目 第一冊",
+      "filename": "YNUTCM-294300147-1本草綱目（第一卷）69138.pdf",
+      "media_type": "application/pdf",
+      "sha256": "622be6f4435719fed9b89ee318d554a8154f216a97ada52a4b6b2531738cad74",
+      "bytes": 66667330,
+      "page_count": 113,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "partial",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:YNUTCM-294300147-1%E6%9C%AC%E8%8D%89%E7%B6%B1%E7%9B%AE%EF%BC%88%E7%AC%AC%E4%B8%80%E5%8D%B7%EF%BC%8969138.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/YNUTCM-294300147-1本草綱目（第一卷）69138.pdf"
+      },
+      "domains": ["food", "aroma", "materia_medica"],
+      "safety_tags": ["ingestion", "pregnancy", "substance_interaction", "medical_treatment"],
+      "relations": [{"type": "partial_of", "target": "bencao_gangmu"}]
+    },
+    {
+      "source_id": "zhenjiu_jiayijing_vol1_2",
+      "work_id": "zhenjiu_jiayijing",
+      "title": "黃帝針灸甲乙經 卷一至卷二",
+      "filename": "YNUTCM-294300172-1黃帝針灸甲乙經（卷一到卷二）72468.pdf",
+      "media_type": "application/pdf",
+      "sha256": "6634d8ae6cbda58a6b68635342a15d932c718300f7b4486f72b651b7983629d7",
+      "bytes": 180128718,
+      "page_count": 69,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "partial",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:YNUTCM-294300172-1%E9%BB%83%E5%B8%9D%E9%87%9D%E7%81%B8%E7%94%B2%E4%B9%99%E7%B6%93%EF%BC%88%E5%8D%B7%E4%B8%80%E5%88%B0%E5%8D%B7%E4%BA%8C%EF%BC%8972468.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/YNUTCM-294300172-1黃帝針灸甲乙經（卷一到卷二）72468.pdf"
+      },
+      "domains": ["acupuncture", "ziwuliuzhu"],
+      "safety_tags": ["medical_treatment", "invasive_procedure"],
+      "relations": [{"type": "partial_of", "target": "zhenjiu_jiayijing"}]
+    },
+    {
+      "source_id": "zhenjiu_jiayijing_vol3_5",
+      "work_id": "zhenjiu_jiayijing",
+      "title": "黃帝針灸甲乙經 卷三至卷五",
+      "filename": "YNUTCM-294300172-2黃帝針灸甲乙經（卷三到卷五）72468.pdf",
+      "media_type": "application/pdf",
+      "sha256": "f82c5d0d016bf54e3c2adddcf28ce445ecf7b9e5b5d5211e98e23997744870bd",
+      "bytes": 234926175,
+      "page_count": 90,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "partial",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:YNUTCM-294300172-2%E9%BB%83%E5%B8%9D%E9%87%9D%E7%81%B8%E7%94%B2%E4%B9%99%E7%B6%93%EF%BC%88%E5%8D%B7%E4%B8%89%E5%88%B0%E5%8D%B7%E4%BA%94%EF%BC%8972468.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/YNUTCM-294300172-2黃帝針灸甲乙經（卷三到卷五）72468.pdf"
+      },
+      "domains": ["acupuncture", "ziwuliuzhu"],
+      "safety_tags": ["medical_treatment", "invasive_procedure"],
+      "relations": [{"type": "partial_of", "target": "zhenjiu_jiayijing"}]
+    },
+    {
+      "source_id": "rg_mbi_2025",
+      "work_id": "rg_mbi_2025",
+      "title": "Reporting Guidelines for Music-based Interventions: explanation and elaboration guide",
+      "filename": "fpsyg-16-1552659.pdf",
+      "media_type": "application/pdf",
+      "sha256": "7ebdbbc8c824bbdc1da73e99f6decac26427754266a8f9eab57ae3c3c3495e31",
+      "bytes": 424471,
+      "page_count": 12,
+      "language": ["en"],
+      "source_type": "reporting_guideline",
+      "evidence_role": "methodology",
+      "pilot": true,
+      "extraction_status": "ready_text",
+      "completeness": "complete",
+      "rights": {
+        "status": "open",
+        "license": "CC-BY-4.0",
+        "source_page": "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2025.1552659/full"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2025.1552659/pdf"
+      },
+      "domains": ["music", "research_methodology"],
+      "safety_tags": [],
+      "relations": []
+    },
+    {
+      "source_id": "ziwuliuzhu_evidence_review_2026",
+      "work_id": "ziwuliuzhu_evidence_review_2026",
+      "title": "子午流注现代研究的证据瓶颈与突破路径",
+      "filename": "tcm_2273914.pdf",
+      "media_type": "application/pdf",
+      "sha256": "872a68a143c2d2c432387547b58abb5678b2215212e4014cbfe88389b5d40f6b",
+      "bytes": 532252,
+      "page_count": 8,
+      "language": ["zh-Hans", "en"],
+      "source_type": "critical_review",
+      "evidence_role": "evidence_boundary",
+      "pilot": true,
+      "extraction_status": "ready_text",
+      "completeness": "complete",
+      "rights": {
+        "status": "open",
+        "license": "CC-BY-4.0",
+        "source_page": "https://www.hanspub.org/journal/paperinformation?paperid=149572"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://pdf.hanspub.org/tcm_2273914.pdf"
+      },
+      "domains": ["ziwuliuzhu", "research_methodology"],
+      "safety_tags": ["medical_treatment", "invasive_procedure"],
+      "relations": []
+    },
+    {
+      "source_id": "xuxiu_siku_1292",
+      "work_id": "xuxiu_siku_1292",
+      "title": "續修四庫全書 第1292冊",
+      "filename": "續修四庫全書第1292冊.pdf",
+      "media_type": "application/pdf",
+      "sha256": "59dc76cee644e2dab93baefcc25d680109b2c2320b6c04f5f24fc29c3f71d8dc",
+      "bytes": 40353261,
+      "page_count": 629,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": false,
+      "extraction_status": "needs_ocr",
+      "completeness": "mixed_collection",
+      "rights": {
+        "status": "open",
+        "license": "PDM-1.0",
+        "source_page": "https://commons.wikimedia.org/wiki/File:%E7%BA%8C%E4%BF%AE%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E7%AC%AC1292%E5%86%8A.pdf"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/續修四庫全書第1292冊.pdf"
+      },
+      "domains": ["daoism", "movement", "lifestyle"],
+      "safety_tags": ["alchemy", "breath_retention", "ingestion", "medical_treatment"],
+      "relations": [{"type": "contains_work", "target": "yangxing_yanming_lu"}]
+    },
+    {
+      "source_id": "yangxing_yanming_lu_wikisource",
+      "work_id": "yangxing_yanming_lu",
+      "title": "養性延命錄",
+      "filename": "養性延命錄.epub",
+      "media_type": "application/epub+zip",
+      "sha256": "d475847cf8216f1d6b00ab1bd6f7ac6344c875d5f9b79f54b4a998e3765c5d54",
+      "bytes": 42929,
+      "language": ["zh-Hant"],
+      "source_type": "historical_primary",
+      "evidence_role": "cultural_source",
+      "pilot": true,
+      "extraction_status": "ready_text",
+      "completeness": "complete",
+      "rights": {
+        "status": "open",
+        "license": "CC-BY-SA-3.0 OR GFDL-1.3-or-later",
+        "source_page": "https://zh.wikisource.org/wiki/%E9%A4%8A%E6%80%A7%E5%BB%B6%E5%91%BD%E9%8C%84"
+      },
+      "restore": {
+        "mode": "download_verify",
+        "download_url": "https://ws-export.wmcloud.org/?lang=zh&page=養性延命錄&format=epub"
+      },
+      "domains": ["movement", "breathing", "food", "lifestyle"],
+      "safety_tags": ["breath_retention", "ingestion", "medical_treatment", "sexual_content"],
+      "relations": [
+        {"type": "digital_transcription_of", "target": "yangxing_yanming_lu"}
+      ]
+    }
+  ]
+}

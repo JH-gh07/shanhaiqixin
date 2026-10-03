@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f5f0e4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>⛰️</text></svg>">
+<title>山海栖心</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="immersive.css">
+</head>
+<body>
+<div class="app">
+  <!-- ============ 首页 Tab ============ -->
+  <main class="view view-home" id="view-home">
+    <header class="temporal">
+      <div class="temporal-top">
+        <span class="ganzhi" id="t-ganzhi">丙午年 · 八月廿三</span>
+        <button class="avatar" aria-label="我的">栖</button>
+      </div>
+      <div class="temporal-date" id="t-date">10月3日 · 周六</div>
+      <div class="term">
+        <svg class="term-bg" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <path d="M0,96 L60,62 L120,80 L190,40 L260,72 L330,52 L400,80 L400,120 L0,120 Z" fill="#3d5a52" opacity="0.06"/>
+          <path d="M0,108 L90,86 L180,98 L280,74 L360,92 L400,84 L400,120 L0,120 Z" fill="#3d5a52" opacity="0.10"/>
+        </svg>
+        <div class="term-name" id="t-term">秋分</div>
+        <div class="term-meaning" id="t-meaning">昼夜均，寒暑平</div>
+      </div>
+      <div class="temporal-shichen" id="t-shichen">子时 · 夜半</div>
+    </header>
+
+    <section class="card watch">
+      <div class="card-head">
+        <span class="watch-src" id="w-src">⌚ Watch · 实时同步</span>
+        <span class="updated" id="w-updated">—</span>
+      </div>
+      <div class="metrics" id="metrics"></div>
+    </section>
+
+    <section class="card state">
+      <div class="card-title">当前状态</div>
+      <div class="state-summary" id="s-summary">恢复偏低 · 晚间疲劳较明显</div>
+      <div class="state-detail" id="s-detail">—</div>
+    </section>
+
+    <section class="card plan">
+      <div class="card-head">
+        <span class="card-title">今晚建议</span>
+        <span class="updated" id="p-updated">—</span>
+      </div>
+      <div class="advice" id="p-advice">宜 · 收神养息</div>
+      <div class="yiji">
+        <div class="yi"><span class="tag">宜</span><span id="p-prefer">—</span></div>
+        <div class="ji"><span class="tag avoid">忌</span><span id="p-avoid">—</span></div>
+      </div>
+      <div class="steps" id="p-steps"></div>
+      <button class="start-btn" id="btn-start">开始调摄</button>
+      <button class="why" id="btn-why">为什么这样建议 <span class="chev">›</span></button>
+      <div class="why-detail hidden" id="why-detail"></div>
+    </section>
+
+    <!-- 近期变化（轻摘要） -->
+    <section class="card recent">
+      <div class="card-head">
+        <span class="card-title">近期变化</span>
+        <button class="view-all" id="btn-view-all">查看全部 ›</button>
+      </div>
+      <div class="trend-caption">恢复状态 · 近 7 日</div>
+      <svg class="trend" id="trend-svg" viewBox="0 0 320 56" preserveAspectRatio="none"></svg>
+      <div class="recent-stats">
+        <div class="rs-item"><span class="rs-num" id="rs-sessions">4</span><span class="rs-label">本周调摄</span></div>
+        <div class="rs-item"><span class="rs-num" id="rs-duration">82</span><span class="rs-label">完成分钟</span></div>
+        <div class="rs-item"><span class="rs-num" id="rs-rating">4.3</span><span class="rs-label">平均评分</span></div>
+      </div>
+      <div class="frequent" id="frequent">—</div>
+    </section>
+  </main>
+
+  <!-- ============ 调摄 Tab ============ -->
+  <main class="view hidden" id="view-adjust">
+    <!-- 栖心方案（系统自动生成，直接呈现，无需配置） -->
+    <div id="adjust-plan"></div>
+
+    <!-- 反馈 -->
+    <section class="card hidden" id="feedback-section">
+      <h2 class="card-title">反馈</h2>
+      <label class="field rating-field">总体评分 <b id="rating-val">4</b>
+        <input id="rating" type="range" min="1" max="5" value="4">
+      </label>
+      <div id="skill-feedback" class="skill-feedback"></div>
+    </section>
+  </main>
+
+  <!-- ============ 历程 Tab ============ -->
+  <main class="view hidden" id="view-history">
+    <header class="page-head"><span class="page-title">调摄历程</span></header>
+    <div class="range-tabs">
+      <button class="range active">7日</button>
+      <button class="range">30日</button>
+      <button class="range">全部</button>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">近 7 日状态</span>
+        <span class="trend-legend"><i class="lg recovery"></i>恢复 <i class="lg fatigue"></i>疲劳</span>
+      </div>
+      <svg class="trend large" id="history-trend" viewBox="0 0 320 120" preserveAspectRatio="none"></svg>
+    </section>
+
+    <section class="card">
+      <div class="card-title">本周</div>
+      <div class="stats-grid">
+        <div class="stat"><span class="stat-num" id="h-sessions">4</span><span class="stat-label">调摄次数</span></div>
+        <div class="stat"><span class="stat-num" id="h-duration">82</span><span class="stat-label">完成时长 min</span></div>
+        <div class="stat"><span class="stat-num" id="h-rating">4.3</span><span class="stat-label">平均评分</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">调摄记录</div>
+      <div id="records"></div>
+    </section>
+  </main>
+
+  <!-- ============ 我的 Tab ============ -->
+  <main class="view hidden" id="view-me">
+    <header class="page-head"><span class="page-title">我的</span></header>
+    <section class="card menu">
+      <div class="menu-item demo-entry" id="btn-demo-entry"><span class="demo-entry-dot"></span>Demo 演示模式 <span class="chev">›</span></div>
+      <div class="menu-item">用户资料 <span class="chev">›</span></div>
+      <div class="menu-item">设备管理 <span class="chev">›</span></div>
+      <div class="menu-item">偏好设置 <span class="chev">›</span></div>
+      <div class="menu-item">历史调摄 <span class="chev">›</span></div>
+      <div class="menu-item">演示模式 <span class="chev">›</span></div>
+      <div class="menu-item">关于山海栖心 <span class="chev">›</span></div>
+    </section>
+  </main>
+
+  <!-- 调摄详情覆盖层 -->
+  <div class="overlay hidden" id="detail-overlay">
+    <header class="detail-head">
+      <button class="back" id="btn-back">‹</button>
+      <span class="page-title">调摄详情</span>
+    </header>
+    <div class="detail-body" id="detail-body"></div>
+  </div>
+
+  <!-- Demo 演示模式覆盖层 -->
+  <div class="overlay hidden" id="demo-overlay">
+    <header class="detail-head">
+      <button class="back" id="btn-demo-back">‹</button>
+      <span class="page-title">Demo 演示模式</span>
+    </header>
+    <div class="demo-body">
+      <section class="card">
+        <div class="card-title">当前模拟</div>
+        <div class="world-box">
+          <div class="world-user">User A</div>
+          <div class="world-loc" id="dm-location">居家 · 卧室</div>
+          <div class="world-time" id="dm-term-time">秋分 · 子时 · 00:00</div>
+          <div class="world-status"><span class="dot"></span><span id="dm-running">模拟世界运行中</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">场景</div>
+        <div class="scene-grid">
+          <button class="scene" data-demo-scene="home_bedroom">居家卧室</button>
+          <button class="scene" data-demo-scene="office">办公室</button>
+          <button class="scene" data-demo-scene="hotel">康养酒店</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">虚拟时间</div>
+        <div class="dm-date" id="dm-date">2026年10月3日</div>
+        <div class="dm-term" id="dm-term">秋分 · 子时</div>
+        <div class="dm-clock" id="dm-clock">00:00</div>
+        <div class="btn-row">
+          <button class="chip-btn" data-advance="1">+1 小时</button>
+          <button class="chip-btn" data-advance="3">+3 小时</button>
+          <button class="chip-btn" data-advance="custom">自定义</button>
+        </div>
+        <div class="scale-row">
+          <span class="scale-label">时间流速</span>
+          <button class="chip-btn scale" data-scale="1">1×</button>
+          <button class="chip-btn scale" data-scale="10">10×</button>
+          <button class="chip-btn scale" data-scale="60">60×</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">用户状态模式</div>
+        <div class="mode-list" id="dm-modes"></div>
+        <div class="hint">注意：这里只改变模拟世界趋势，不直接设置 fatigue / arousal</div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">当前设备</div>
+        <div class="device-list" id="dm-devices"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">环境</div>
+        <div class="env-grid">
+          <div class="env-item">温度<b id="dm-temp">—</b></div>
+          <div class="env-item">湿度<b id="dm-hum">—</b></div>
+          <div class="env-item">亮度<b id="dm-lux">—</b></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">模拟事件</div>
+        <div class="btn-grid">
+          <button class="chip-btn" data-event="diffuser_offline">香薰机离线</button>
+          <button class="chip-btn" data-event="watch_disconnect">手表断开</button>
+          <button class="chip-btn" data-event="goal_change">用户改变目标</button>
+          <button class="chip-btn" data-event="feedback">用户主动反馈</button>
+          <button class="chip-btn" data-event="state_change">模拟状态变化</button>
+          <button class="chip-btn" data-event="recover_devices">恢复全部设备</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">系统行为</div>
+        <div class="sys-log">
+          <div class="sys-row"><span>最近 Observation</span><b id="dm-obs">—</b></div>
+          <div class="sys-row"><span>最近 State 更新</span><b id="dm-state">—</b></div>
+          <div class="sys-row"><span>Trigger</span><b id="dm-trigger">IGNORE</b></div>
+          <div class="sys-row"><span>最近 Agent Replan</span><b id="dm-replan">—</b></div>
+        </div>
+      </section>
+    </div>
+    <div class="demo-footer">
+      <button class="primary" id="btn-reevaluate">重新评估</button>
+      <button class="primary ghost" id="btn-reset">重置 Demo</button>
+    </div>
+  </div>
+
+  <!-- 栖心方案页 -->
+  <div class="plan-overlay hidden" id="plan-overlay">
+    <header class="plan-page-head">
+      <button class="back" id="btn-plan-back">‹</button>
+      <span class="plan-page-title">栖心方案</span>
+    </header>
+    <div class="plan-page-body" id="plan-page-body"></div>
+  </div>
+
+  <!-- 沉浸式调摄覆盖层（shanhai-qixin 移植） -->
+  <div class="overlay immersive hidden" id="immersive-overlay">
+    <div id="immersive-root"></div>
+    <audio id="im-player" preload="none" playsinline></audio>
+  </div>
+
+  <!-- 底部操作栏 -->
+  <div class="actionbar" id="actionbar">
+    <button id="btn-execute" class="primary hidden">开始执行</button>
+    <button id="btn-feedback" class="primary hidden">提交反馈</button>
+  </div>
+
+  <!-- 底部导航 -->
+  <nav class="tabbar">
+    <button class="tab active" data-tab="home"><span class="tab-icon">山</span>首页</button>
+    <button class="tab" data-tab="adjust"><span class="tab-icon">调</span>调摄</button>
+    <button class="tab" data-tab="history"><span class="tab-icon">历</span>历程</button>
+    <button class="tab" data-tab="me"><span class="tab-icon">我</span>我的</button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

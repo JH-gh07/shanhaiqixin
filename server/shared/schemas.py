@@ -45,6 +45,7 @@ class ContextDevices(BaseModel):
     audio: bool = True
     display: bool = True
     diffuser: bool = False
+    light: bool = True
     wearable: bool = False
 
 

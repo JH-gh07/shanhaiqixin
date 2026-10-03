@@ -1,5 +1,10 @@
 .DS_Store
 server/data/resources/music/raw/
+server/data/resources/raw/
+server/data/resources/knowledge/chunks/
+server/data/resources/knowledge/index/
+server/data/resources/knowledge/review/
+server/data/resources/knowledge/text/
 __pycache__/
 *.pyc
 .pytest_cache/

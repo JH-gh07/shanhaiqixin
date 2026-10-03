@@ -1,0 +1,4 @@
+paddleocr==3.7.0
+paddlepaddle==3.0.0
+numpy==1.26.4
+protobuf==6.33.5

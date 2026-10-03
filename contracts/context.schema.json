@@ -50,6 +50,7 @@
         "audio": { "type": "boolean" },
         "display": { "type": "boolean" },
         "diffuser": { "type": "boolean" },
+        "light": { "type": "boolean" },
         "wearable": { "type": "boolean" }
       }
     },

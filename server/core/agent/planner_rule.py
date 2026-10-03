@@ -22,42 +22,58 @@ class RulePlanner:
         goal = context.state.goal
         total = context.scene.duration_sec
         steps: list[dict] = []
-        order = 0
+        order = 1
 
-        # 1) 呼吸/静坐（movement），占用一部分时长
+        # 先决定包含哪些能力（inclusion），再统一分配预算，避免设置类步骤事后叠加超时。
         want_breath = goal in ("relax", "sleep_prepare", "daily_wellness") or (
             "gentle_breathing" in prefer or "breathing" in prefer
         )
-        if "movement" in by_cat and want_breath and total >= 360:
-            breath_dur = min(480, max(180, total // 3))
+        use_movement = "movement" in by_cat and want_breath and total >= 360
+        use_sound = "sound" in by_cat
+        use_aroma = "aroma" in by_cat and goal in ("relax", "sleep_prepare", "refresh")
+        use_light = "light" in by_cat and (
+            context.time.period in ("late_night", "evening") or "low_stimulation" in prefer
+        )
+        use_food = "food" in by_cat and goal in ("daily_wellness", "refresh", "focus")
+
+        # 预算分配：呼吸占 1/3（180–480s），设置类各 60s，音乐填剩余。
+        breath_secs = min(480, max(180, total // 3)) if use_movement else 0
+        setting_secs = 60 * (int(use_aroma) + int(use_light) + int(use_food))
+        if use_sound:
+            sound = by_cat["sound"]
+            music_secs = total - breath_secs - setting_secs
+            if music_secs < sound.def_.duration_min_sec:
+                # 剩余不足音乐下限：压缩呼吸引导腾出空间，保证总时长不超预算。
+                breath_secs = max(0, total - setting_secs - sound.def_.duration_min_sec)
+                music_secs = sound.def_.duration_min_sec
+            music_secs = max(0, min(music_secs, sound.def_.duration_max_sec))
+        else:
+            music_secs = 0
+
+        # 组装（顺序固定：呼吸 → 音乐 → 香氛 → 灯光 → 食养）。
+        if use_movement:
             steps.append(
                 {
                     "skill_id": by_cat["movement"].id,
                     "order": order,
-                    "duration_sec": breath_dur,
+                    "duration_sec": breath_secs,
                     "parameters": {},
                     "reason_codes": ["gentle_breathing", f"goal_{goal}"],
                 }
             )
             order += 1
-
-        # 2) 五音音景（sound），占剩余时长
-        if "sound" in by_cat:
-            used = sum(s["duration_sec"] for s in steps)
-            music_dur = max(60, total - used)
+        if use_sound and music_secs > 0:
             steps.append(
                 {
                     "skill_id": by_cat["sound"].id,
                     "order": order,
-                    "duration_sec": music_dur,
+                    "duration_sec": music_secs,
                     "parameters": {},
                     "reason_codes": ["sound", f"goal_{goal}"],
                 }
             )
             order += 1
-
-        # 3) 空间香氛（aroma），设置类短步骤
-        if "aroma" in by_cat and goal in ("relax", "sleep_prepare", "refresh"):
+        if use_aroma:
             steps.append(
                 {
                     "skill_id": by_cat["aroma"].id,
@@ -65,6 +81,28 @@ class RulePlanner:
                     "duration_sec": 60,
                     "parameters": {},
                     "reason_codes": ["aroma", f"goal_{goal}"],
+                }
+            )
+            order += 1
+        if use_light:
+            steps.append(
+                {
+                    "skill_id": by_cat["light"].id,
+                    "order": order,
+                    "duration_sec": 60,
+                    "parameters": {},
+                    "reason_codes": ["light", "low_stimulation", f"goal_{goal}"],
+                }
+            )
+            order += 1
+        if use_food:
+            steps.append(
+                {
+                    "skill_id": by_cat["food"].id,
+                    "order": order,
+                    "duration_sec": 60,
+                    "parameters": {},
+                    "reason_codes": ["food", "seasonal", f"goal_{goal}"],
                 }
             )
             order += 1

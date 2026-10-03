@@ -12,7 +12,10 @@ from .core.context.engine import ContextEngine
 from .core.execution.manager import ExecutionManager
 from .core.feedback.memory import MemoryStore
 from .core.protocol.engine import ProtocolEngine
+from .core.simulation.world import SimWorld
 from .plugins.skills.aroma.service import AromaSkill
+from .plugins.skills.food.service import FoodSkill
+from .plugins.skills.light.service import LightSkill
 from .plugins.skills.movement.service import MovementSkill
 from .plugins.skills.music.service import MusicSkill
 from .plugins.skills.registry import SkillRegistry
@@ -27,6 +30,7 @@ class Container:
     validator: PlanValidator
     execution_manager: ExecutionManager
     store: MemoryStore
+    sim_world: SimWorld
     llm_provider: str
 
 
@@ -35,6 +39,8 @@ def build_container() -> Container:
     registry.register(MusicSkill(config.MUSIC_INDEX_DIR / "music_index.json"))
     registry.register(MovementSkill())
     registry.register(AromaSkill())
+    registry.register(FoodSkill())
+    registry.register(LightSkill())
 
     context_engine = ContextEngine()
     protocol_engine = ProtocolEngine(config.PROTOCOLS_DIR)
@@ -57,10 +63,18 @@ def build_container() -> Container:
             config.LLM_MODEL or "gpt-4o-mini",
             config.LLM_TIMEOUT_SEC,
         )
+    elif provider == "siliconflow":
+        llm = OpenAICompatibleProvider(
+            config.SICIFLOW_API_KEY,
+            config.SICIFLOW_API_URL,
+            config.SICIFLOW_MODEL or "Qwen/Qwen3-32B",
+            config.LLM_TIMEOUT_SEC,
+        )
 
     orchestrator = AgentOrchestrator(registry, validator, rule_planner, llm)
     execution_manager = ExecutionManager(registry)
     store = MemoryStore()
+    sim_world = SimWorld()
 
     return Container(
         context_engine=context_engine,
@@ -70,5 +84,6 @@ def build_container() -> Container:
         validator=validator,
         execution_manager=execution_manager,
         store=store,
+        sim_world=sim_world,
         llm_provider=provider,
     )

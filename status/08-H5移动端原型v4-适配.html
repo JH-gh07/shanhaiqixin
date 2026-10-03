@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>子午流注·身心疗愈 H5 移动端</title>
+<style>
+:root {
+  /* 新中式·时间之序 Style Lock —— 与路演 PPT 完全对齐 */
+  --c-bg: #f5f0e8;              /* paper 宣纸底 */
+  --c-card: #fdfaf3;
+  --c-primary: #8b5a2b;         /* earth 土 */
+  --c-primary-dark: #5a3a1e;
+  --c-accent: #b8860b;          /* gold 描金 */
+  --c-seal: #8b2f2b;            /* seal 印章红 */
+  --c-wood: #4a7ba7;
+  --c-fire: #c04a4a;
+  --c-earth: #8b5a2b;
+  --c-metal: #7a8a99;
+  --c-water: #3a6b8a;
+  --c-green: #5c7a4a;
+  --c-blue: #4a7ba7;
+  --c-red: #8b2f2b;
+  --c-gray: #7a6a5e;
+  --c-text: #2d2118;            /* ink 墨 */
+  --c-border: #d8c9ad;
+  --c-shadow: 0 2px 12px rgba(90,58,30,.08);
+  --c-radius: 6px;
+  --c-shichen-bg: #f7f0e0;
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--c-bg);
+  background-image: radial-gradient(circle at 15% 10%, rgba(139,90,43,0.04), transparent 55%),
+                    radial-gradient(circle at 85% 90%, rgba(184,134,11,0.05), transparent 55%);
+  color: var(--c-text);
+  min-height: 100vh;
+  padding-bottom: 70px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  position: relative;   /* 让 lang-toggle 绝对定位生效 */
+}
+
+/* 顶部栏 */
+.app-header {
+  background:
+    radial-gradient(circle at 85% 15%, rgba(184,134,11,0.15), transparent 55%),
+    linear-gradient(135deg, var(--c-primary-dark), var(--c-primary));
+  color: #f5f0e8;
+  padding: 12px 16px 0;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  border-bottom: 1px solid rgba(184,134,11,0.3);
+}
+.app-header h1 {
+  font-size: 20px; font-weight: 700; padding: 8px 0 4px;
+  font-family: var(--font-serif); letter-spacing: 2px; color: #f7ecd6;
+}
+.app-header .subtitle { font-size: 11px; opacity: .85; margin-bottom: 10px; letter-spacing: 1px; }
+
+/* 时辰横幅 */
+.shichen-banner {
+  background: var(--c-shichen-bg);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius);
+  margin: 10px 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--c-shadow);
+  position: relative;
+}
+.shichen-banner::before {
+  content: "";
+  position: absolute; left: 0; top: 8px; bottom: 8px;
+  width: 3px; background: var(--c-seal); border-radius: 0 2px 2px 0;
+}
+.shichen-banner .sc-info { display: flex; align-items: center; gap: 10px; padding-left: 6px; }
+.shichen-banner .sc-icon { font-size: 28px; }
+.shichen-banner .sc-name {
+  font-size: 18px; font-weight: 700; color: var(--c-primary);
+  font-family: var(--font-serif); letter-spacing: 1px;
+}
+.shichen-banner .sc-time { font-size: 11px; color: var(--c-gray); }
+.shichen-banner .sc-clock { font-size: 22px; font-weight: 700; color: var(--c-seal); font-variant-numeric: tabular-nums; }
+
+/* 时间轴切换 */
+.time-slider-wrap {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  background: var(--c-card);
+  border-radius: var(--c-radius);
+  border: 1px solid var(--c-border);
+}
+
+/* 演示按钮 */
+.demo-toggle {
+  margin: 0 16px 10px;
+  padding: 10px 14px;
+  background: var(--c-seal);
+  color: #fff;
+  border: 1px solid rgba(184,134,11,0.4);
+  border-radius: var(--c-radius);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(139,47,43,.3);
+  transition: all .25s;
+  user-select: none;
+}
+.demo-toggle.playing { background: var(--c-primary-dark); }
+.demo-toggle::before { content: "▶ "; }
+.demo-toggle.playing::before { content: "⏸ "; }
+.time-slider-wrap label { font-size: 11px; color: var(--c-gray); display: block; margin-bottom: 4px; }
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--c-primary);
+  height: 6px;
+}
+.time-display { text-align: center; font-size: 14px; color: var(--c-primary); font-weight: 600; margin-top: 2px; }
+
+/* 处方卡片 */
+.prescription-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius);
+  margin: 0 16px 12px;
+  padding: 14px;
+  box-shadow: var(--c-shadow);
+}
+.prescription-card h3 { font-size: 14px; color: var(--c-primary); margin-bottom: 6px; }
+.prescription-card .prescription-content { font-size: 13px; color: #555; }
+.prescription-card .prescription-content ul { list-style: none; }
+.prescription-card .prescription-content li {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--c-border);
+  display: flex;
+  justify-content: space-between;
+}
+.prescription-card .prescription-content li:last-child { border-bottom: none; }
+.prescription-card .li-label { color: var(--c-gray); font-size: 12px; }
+.prescription-card .li-value { font-size: 13px; font-weight: 500; text-align: right; max-width: 60%; }
+
+/* Tab 栏 */
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--c-card);
+  border-top: 1px solid var(--c-border);
+  display: flex;
+  justify-content: space-around;
+  padding: 8px 0;
+  z-index: 200;
+  box-shadow: 0 -2px 8px rgba(90,58,30,.06);
+}
+.tab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  color: var(--c-gray);
+  padding: 4px 8px;
+  cursor: pointer;
+  user-select: none;
+  transition: color .2s;
+}
+.tab-item.active { color: var(--c-seal); font-weight: 600; }
+.tab-item .tab-icon { font-size: 22px; margin-bottom: 2px; }
+
+/* 面板内容 */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* 节气食养 */
+.term-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius);
+  margin: 0 16px 10px;
+  padding: 14px;
+  box-shadow: var(--c-shadow);
+}
+.term-card h3 { font-size: 15px; color: var(--c-green); margin-bottom: 4px; }
+.term-card .term-date { font-size: 11px; color: var(--c-gray); margin-bottom: 8px; }
+.term-card .term-section { margin-top: 8px; }
+.term-card .term-section h4 { font-size: 12px; color: var(--c-primary); margin-bottom: 4px; }
+.term-card .term-section p { font-size: 12px; color: #555; }
+.term-card .recipe-item {
+  background: #f8f5ee;
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 6px;
+}
+.term-card .recipe-item h5 { font-size: 13px; color: var(--c-green); margin-bottom: 2px; }
+.term-card .recipe-item .recipe-desc { font-size: 11px; color: #666; }
+
+/* 体质选择器 */
+.constitution-selector {
+  margin: 0 16px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.constitution-btn {
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--c-border);
+  background: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .2s;
+  user-select: none;
+}
+.constitution-btn.active {
+  background: var(--c-primary);
+  color: #fff;
+  border-color: var(--c-primary);
+}
+
+/* 和香香道 */
+.incense-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius);
+  margin: 0 16px 10px;
+  padding: 14px;
+  box-shadow: var(--c-shadow);
+}
+.incense-card h3 { font-size: 15px; color: var(--c-primary); }
+.incense-card .incense-source { font-size: 10px; color: var(--c-gray); margin-bottom: 6px; }
+.incense-card .incense-desc { font-size: 12px; color: #555; }
+.incense-card .incense-ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.incense-card .incense-tag {
+  background: #f8f5ee;
+  border-radius: 12px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--c-primary);
+}
+
+/* 道家功法 */
+.gongfa-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius);
+  margin: 0 16px 10px;
+  padding: 14px;
+  box-shadow: var(--c-shadow);
+  text-align: center;
+}
+.gongfa-card h3 { font-size: 15px; color: var(--c-primary); margin-bottom: 8px; }
+.breath-circle {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c-accent) 0%, var(--c-primary) 100%);
+  margin: 12px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform .3s;
+  box-shadow: 0 4px 16px rgba(139,90,43,.3);
+}
+.breath-circle.active { animation: breath 8s ease-in-out infinite; }
+@keyframes breath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+.breath-timer { font-size: 14px; color: var(--c-primary); margin-top: 4px; }
+.breath-instruction { font-size: 12px; color: var(--c-gray); margin-top: 4px; }
+
+/* 开发者 API */
+.api-card {
+  background: #1e1e2e;
+  border-radius: var(--c-radius);
+  margin: 0 16px 10px;
+  padding: 14px;
+  color: #cdd6f4;
+}
+.api-card h3 { font-size: 14px; color: #a6e3a1; margin-bottom: 8px; }
+.api-card .endpoint-item {
+  padding: 6px 0;
+  border-bottom: 1px solid #313244;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-card .endpoint-item:last-child { border-bottom: none; }
+.api-card .method {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 10px;
+  min-width: 36px;
+  text-align: center;
+}
+.api-card .method.GET { background: #a6e3a1; color: #1e1e2e; }
+.api-card .method.POST { background: #89b4fa; color: #1e1e2e; }
+.api-card .method.PUT { background: #f9e2af; color: #1e1e2e; }
+.api-card .method.DELETE { background: #f38ba8; color: #1e1e2e; }
+.api-card .endpoint-path { font-family: "SF Mono", "Consolas", monospace; font-size: 11px; color: #cdd6f4; }
+
+/* 设备面板 */
+.device-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 16px;
+}
+.device-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius);
+  padding: 10px;
+  box-shadow: var(--c-shadow);
+}
+.device-card .device-icon { font-size: 24px; }
+.device-card .device-name { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.device-card .device-status {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  display: inline-block;
+  margin-top: 4px;
+}
+.device-card .device-status.online { background: #e8f5e9; color: #2e7d32; }
+.device-card .device-status.busy { background: #fff3e0; color: #e65100; }
+.device-card .device-response {
+  font-size: 11px;
+  color: var(--c-gray);
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--c-border);
+}
+
+/* 系统日志 */
+.log-card {
+  background: #1e1e2e;
+  border-radius: var(--c-radius);
+  margin: 0 16px 10px;
+  padding: 12px;
+  color: #cdd6f4;
+  max-height: 200px;
+  overflow-y: auto;
+  font-family: "SF Mono", "Consolas", monospace;
+  font-size: 11px;
+}
+.log-card .log-line { padding: 2px 0; border-bottom: 1px solid #313244; }
+.log-card .log-time { color: #6c7086; margin-right: 6px; }
+
+/* 隐藏滚动条 */
+::-webkit-scrollbar { display: none; }
+
+/* 手机端优化：大号按钮，可点区域 */
+.tab-item:active { opacity: .7; }
+
+/* ===== 时辰切换过渡动画 ===== */
+@keyframes h5FadeSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.h5-animate { animation: h5FadeSlide 0.35s ease-out; }
+.sc-banner, .prescription-content, .device-card, .incense-card, .term-card {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* ===== 语言切换按钮 ===== */
+.lang-toggle {
+  position: fixed; top: 12px; right: 12px; z-index: 200;
+  display: flex; gap: 4px; background: rgba(90,58,30,0.7);
+  border-radius: 14px; padding: 2px; backdrop-filter: blur(4px);
+}
+.lang-toggle button {
+  border: none; background: transparent; color: rgba(245,240,232,0.7);
+  padding: 3px 10px; border-radius: 12px; font-size: 0.68rem; cursor: pointer;
+  transition: all 0.25s ease; font-family: inherit;
+}
+.lang-toggle button.active {
+  background: var(--c-seal); color: #fff; font-weight: 600;
+}
+.lang-toggle button:hover:not(.active) { color: #fff; }
+
+/* ===== 无障碍：focus-visible + 触摸反馈 ===== */
+*:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.tab-item, .constitution-btn, .demo-toggle, .plan-btn {
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+.tab-item:active, .demo-toggle:active { transform: scale(0.97); }
+.device-card:active { transform: scale(0.98); }
+
+/* ===== 会员/Pro 订阅卡片 ===== */
+.subscribe-section {
+  margin: 14px 16px; padding: 18px; background: linear-gradient(135deg, #fdfaf3, #f5f0e8);
+  border: 1px solid var(--c-border); border-radius: 10px;
+}
+.subscribe-title { font-size: 1rem; font-weight: 700; color: var(--c-text); margin-bottom: 4px; }
+.subscribe-sub { font-size: 0.78rem; color: var(--c-gray); margin-bottom: 12px; }
+.plan-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.plan-card {
+  padding: 14px; border-radius: 8px; border: 1.5px solid var(--c-border);
+  background: #fff; transition: all 0.25s ease;
+}
+.plan-card.pro {
+  border-color: var(--c-accent);
+  box-shadow: 0 3px 10px rgba(184,134,11,0.12);
+  background: linear-gradient(180deg, #fffdf5, #fdf6e0);
+}
+.plan-name { font-size: 0.85rem; font-weight: 700; color: var(--c-text); }
+.plan-price { font-size: 1.2rem; font-weight: 800; color: var(--c-seal); margin: 4px 0; }
+.plan-price .unit { font-size: 0.7rem; color: var(--c-gray); font-weight: 400; }
+.plan-features { list-style: none; padding: 0; margin: 8px 0; font-size: 0.75rem; color: var(--c-text); }
+.plan-features li { padding: 2px 0; }
+.plan-features li::before { content: "✓ "; color: var(--c-accent); font-weight: 700; }
+.plan-btn {
+  display: block; padding: 8px 0; border: none; border-radius: 16px;
+  font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;
+  width: 100%; font-family: inherit;
+}
+.plan-btn.free { background: #f0ead8; color: var(--c-text); border: 1px solid var(--c-border); }
+.plan-btn.pro { background: var(--c-seal); color: #fff; }
+.plan-btn:active { transform: scale(0.98); }
+.plan-badge { display: inline-block; background: var(--c-accent); color: #fff; padding: 2px 8px; border-radius: 8px; font-size: 0.62rem; font-weight: 700; margin-bottom: 4px; }
+</style>
+
+<!-- ══════════ 适配层：对齐「山海栖心」当前版本设计令牌 (client/style.css) ══════════ -->
+<style>
+:root {
+  --c-bg: #f5f0e4;            /* --paper 宣纸底 */
+  --c-card: #fbf8ef;          /* --card */
+  --c-primary: #3d5a52;       /* --teal 青 */
+  --c-primary-dark: #2f463f;  /* --teal-deep */
+  --c-accent: #b7a06a;        /* --gold 金 */
+  --c-seal: #a8402f;          /* --cinnabar 朱 */
+  --c-text: #2e2b25;          /* --ink 墨 */
+  --c-border: #e2d9c6;        /* --line */
+  --c-gray: #8a8478;          /* --muted */
+  --c-shadow: 0 1px 6px rgba(80,60,30,.04);
+  --c-radius: 14px;
+  --c-shichen-bg: #ece4d2;    /* --paper-deep */
+  /* 五行语义色（木/火/土/金/水）保留，用于时辰·五行展示 */
+}
+body {
+  background-image: radial-gradient(rgba(60,50,30,.025) 1px, transparent 1px);
+  background-size: 22px 22px;   /* 宣纸噪点，与 client/style.css 一致 */
+}
+</style>
+</head>
+<body>
+
+<!-- 顶部栏 -->
+<div class="lang-toggle" role="group" aria-label="Language toggle">
+  <button class="active" onclick="setH5Lang('zh')" aria-pressed="true">中文</button>
+  <button onclick="setH5Lang('en')" aria-pressed="false">EN</button>
+</div>
+<div class="app-header" style="position:relative;">
+  <h1 data-i18n="app.title">🀄 子午流注 · 身心疗愈</h1>
+  <div class="subtitle" data-i18n="app.sub">西客松 2026 · 五大核心赛道 · 移动端适配版</div>
+</div>
+
+<!-- 时辰横幅 -->
+<div class="shichen-banner">
+  <div class="sc-info">
+    <div class="sc-icon" id="sc-icon">🐷</div>
+    <div>
+      <div class="sc-name" id="sc-name">亥时</div>
+      <div class="sc-time" id="sc-time-detail">21:00 - 23:00 · 三焦经</div>
+    </div>
+  </div>
+  <div class="sc-clock" id="sc-clock">21:30</div>
+</div>
+
+<!-- 一键演示 -->
+<div class="demo-toggle" id="demoToggle" onclick="toggleDemo()">一键演示 · 时辰流转</div>
+<div class="demo-toggle" id="deviceToggle" onclick="toggleH5RealDevices()" style="margin-top:6px; background:rgba(90,58,30,0.15); border-color:var(--c-accent);">
+  <span id="deviceToggleLabel">🔌 真实设备联动 · 已开启</span>
+</div>
+
+<!-- 时间轴 -->
+<div class="time-slider-wrap">
+  <label>⏱ 模拟时间轴（自动跟随当前时间，可拖动）</label>
+  <input type="range" id="timeSlider" min="0" max="11" step="1" value="11">
+  <div class="time-display" id="time-display">21:00 - 23:00 · 亥时</div>
+</div>
+
+<!-- 主面板 -->
+<div id="panel-main" class="panel active">
+  <!-- 处方卡片 -->
+  <div class="prescription-card">
+    <h3 data-i18n="panel.main.title">📋 当前时辰处方</h3>
+    <div class="prescription-content" id="prescription-content"></div>
+  </div>
+
+  <!-- 设备面板 -->
+  <div class="device-grid" id="device-grid"></div>
+
+  <!-- 系统日志 -->
+  <div class="log-card" id="system-log"></div>
+</div>
+
+<!-- 节气食养面板 -->
+<div id="panel-food" class="panel">
+  <div style="margin: 0 16px 10px;">
+    <h3 style="font-size: 16px; color: var(--c-green); margin-bottom: 4px;" data-i18n="panel.food.title">🍵 节气食养 · 五谷为养</h3>
+    <p style="font-size: 11px; color: var(--c-gray); margin-bottom: 10px;">《灵枢·五味》曰："五谷为养，五果为助，五畜为益，五菜为充"</p>
+  </div>
+  <div class="constitution-selector" id="constitution-selector"></div>
+  <div id="term-recipe-content"></div>
+</div>
+
+<!-- 和香香道面板 -->
+<div id="panel-incense" class="panel">
+  <div style="margin: 0 16px 10px;">
+    <h3 style="font-size: 16px; color: var(--c-primary); margin-bottom: 4px;" data-i18n="panel.incense.title">🕯 和香香道 · 嗅觉疗愈</h3>
+    <p style="font-size: 11px; color: var(--c-gray);">《香乘》载 437 香方 · 气味入络 · 通调脏腑</p>
+  </div>
+  <div id="incense-content"></div>
+</div>
+
+<!-- 道家功法面板 -->
+<div id="panel-gongfa" class="panel">
+  <div style="margin: 0 16px 10px;">
+    <h3 style="font-size: 16px; color: var(--c-primary); margin-bottom: 4px;" data-i18n="panel.gongfa.title">🧘 道家功法 · 身心同调</h3>
+    <p style="font-size: 11px; color: var(--c-gray);">《庄子·人间世》"心斋" · 站桩 · 吐纳 · 静坐</p>
+  </div>
+  <div class="gongfa-card">
+    <h3>🌬 吐纳呼吸训练</h3>
+    <div class="breath-circle" id="breath-circle" onclick="toggleBreath()">
+      <span id="breath-text">点击开始</span>
+    </div>
+    <div class="breath-timer" id="breath-timer"></div>
+    <div class="breath-instruction">4 秒吸气 → 6 秒呼气（《庄子》"听之以气"）</div>
+  </div>
+  <div class="gongfa-card">
+    <h3>🧘 心斋静坐计时器</h3>
+    <div style="font-size: 28px; color: var(--c-primary); margin: 8px 0;" id="sit-timer">0:00</div>
+    <button onclick="toggleSit()" id="sit-btn" style="padding: 8px 20px; border: none; background: var(--c-primary); color: #fff; border-radius: 8px; font-size: 13px; cursor: pointer;">开始静坐</button>
+  </div>
+</div>
+
+<!-- 开发者面板 -->
+<div id="panel-dev" class="panel">
+  <div style="margin: 0 16px 10px;">
+    <h3 style="font-size: 16px; color: var(--c-primary); margin-bottom: 4px;">🔌 开发者 API</h3>
+    <p style="font-size: 11px; color: var(--c-gray);">可插拔架构 · 三步接入</p>
+  </div>
+  <div class="api-card">
+    <h3>📡 API 端点一览</h3>
+    <div id="api-endpoints"></div>
+  </div>
+  <div style="margin: 0 16px 10px;">
+    <h4 style="font-size: 13px; color: var(--c-primary); margin-bottom: 6px;">接入三步：</h4>
+    <div class="api-card">
+      <div class="endpoint-item"><span style="color: #f9e2af;">①</span> 注册设备 → <span class="method POST">POST</span> <span class="endpoint-path">/api/v1/devices</span></div>
+      <div class="endpoint-item"><span style="color: #f9e2af;">②</span> 上报能力 → <span class="method PUT">PUT</span> <span class="endpoint-path">/api/v1/devices/{id}/capabilities</span></div>
+      <div class="endpoint-item"><span style="color: #f9e2af;">③</span> 接收处方 → <span class="method GET">GET</span> <span class="endpoint-path">/api/v1/prescriptions/current</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 商业化：会员/Pro 订阅 -->
+<div class="subscribe-section" role="region" aria-label="Subscription plans">
+  <div class="subscribe-title">💎 子午流注会员 · 升级体验</div>
+  <div class="subscribe-sub">解锁个性化体质深度分析 + 全节气食谱 + 家庭多用户共享</div>
+  <div class="plan-grid">
+    <div class="plan-card">
+      <div class="plan-name">基础版</div>
+      <div class="plan-price">¥0<span class="unit"> / 月</span></div>
+      <ul class="plan-features">
+        <li>12 时辰基础查询</li>
+        <li>当日节气推荐</li>
+        <li>5 种虚拟设备演示</li>
+        <li>呼吸吐纳引导</li>
+      </ul>
+      <button class="plan-btn free">当前版本</button>
+    </div>
+    <div class="plan-card pro">
+      <div class="plan-badge">推荐</div>
+      <div class="plan-name">Pro 个人版</div>
+      <div class="plan-price">¥29<span class="unit"> / 月</span></div>
+      <ul class="plan-features">
+        <li>9 种体质深度分析报告</li>
+        <li>24 节气 × 体质专属食谱</li>
+        <li>个性化处方实时推送</li>
+        <li>香方/功法按体质定制</li>
+      </ul>
+      <button class="plan-btn pro" onclick="alert('Pro 版即将上线 · 敬请期待！')">升级 Pro</button>
+    </div>
+    <div class="plan-card pro">
+      <div class="plan-badge">机构</div>
+      <div class="plan-name">机构版</div>
+      <div class="plan-price">¥299<span class="unit"> / 月</span></div>
+      <ul class="plan-features">
+        <li>多用户管理面板</li>
+        <li>处方合规审计</li>
+        <li>API 白名单接入</li>
+        <li>优先技术支持</li>
+      </ul>
+      <button class="plan-btn pro" onclick="alert('机构版即将上线 · 敬请期待！')">申请试用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 底部 Tab 栏 -->
+<div class="tab-bar">
+  <div class="tab-item active" data-panel="main">
+    <span class="tab-icon">🌙</span>
+    <span>时辰</span>
+  </div>
+  <div class="tab-item" data-panel="food">
+    <span class="tab-icon">🍵</span>
+    <span>食养</span>
+  </div>
+  <div class="tab-item" data-panel="incense">
+    <span class="tab-icon">🕯</span>
+    <span>和香</span>
+  </div>
+  <div class="tab-item" data-panel="gongfa">
+    <span class="tab-icon">🧘</span>
+    <span>功法</span>
+  </div>
+  <div class="tab-item" data-panel="dev">
+    <span class="tab-icon">🔌</span>
+    <span>API</span>
+  </div>
+</div>
+
+<script>
+// ============ 多语言支持（简版） ============
+const H5_LANG_DICT = {
+  zh: {
+    "app.title": "🀄 子午流注 · 身心疗愈",
+    "app.sub": "西客松 2026 · 五大核心赛道 · 移动端适配版",
+    "panel.main.title": "当前时辰 · 身心调理处方",
+    "panel.food.title": "🍵 节气食养 · 五谷为养",
+    "panel.incense.title": "🕯 和香香道 · 嗅觉疗愈",
+    "panel.gongfa.title": "🧘 道家功法 · 身心同调",
+    "panel.api.title": "🔌 开发者 API",
+    "tab.main": "时辰", "tab.food": "食养", "tab.incense": "和香", "tab.gongfa": "功法", "tab.api": "API",
+    "btn.demo": "一键演示 · 时辰流转",
+    "btn.demo.playing": "演示中 · 点击暂停"
+  },
+  en: {
+    "app.title": "🀄 Meridian Clock Wellness",
+    "app.sub": "XiHack 2026 · Mobile Edition",
+    "panel.main.title": "Current Shichen · Wellness Prescription",
+    "panel.food.title": "🍵 Seasonal Diet · Five Grains",
+    "panel.incense.title": "🕯 Incense Art · Olfactory Therapy",
+    "panel.gongfa.title": "🧘 Daoist Exercises",
+    "panel.api.title": "🔌 Developer API",
+    "tab.main": "Clock", "tab.food": "Diet", "tab.incense": "Incense", "tab.gongfa": "Practice", "tab.api": "API",
+    "btn.demo": "One-Click Demo · Time Flow",
+    "btn.demo.playing": "Demo Running · Tap to Pause"
+  }
+};
+
+let h5Lang = "zh";
+function h5t(key) { return (H5_LANG_DICT[h5Lang] && H5_LANG_DICT[h5Lang][key]) || key; }
+
+function setH5Lang(lang) {
+  h5Lang = lang;
+  document.querySelectorAll(".lang-toggle button").forEach(btn => {
+    const isActive = (btn.textContent === "中文" && lang === "zh") || (btn.textContent === "EN" && lang === "en");
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+  // 更新静态 i18n 元素
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = h5t(el.dataset.i18n);
+  });
+  // 刷新动态面板
+  refreshAll();
+  renderTermRecipe();
+  renderIncense();
+  renderDevices();
+  document.title = h5t("app.title");
+}
+
+// ============ 核心数据 ============
+const SHICHEN = [
+  { name: "子时", time: "23:00-01:00", icon: "🐭", organ: "胆", meridian: "足少阳胆经", wuxing: "木", wuyin: "角", color: "#4a7ba7" },
+  { name: "丑时", time: "01:00-03:00", icon: "🐮", organ: "肝", meridian: "足厥阴肝经", wuxing: "木", wuyin: "角", color: "#4a7ba7" },
+  { name: "寅时", time: "03:00-05:00", icon: "🐯", organ: "肺", meridian: "手太阴肺经", wuxing: "金", wuyin: "商", color: "#c9a35c" },
+  { name: "卯时", time: "05:00-07:00", icon: "🐰", organ: "大肠", meridian: "手阳明大肠经", wuxing: "金", wuyin: "商", color: "#c9a35c" },
+  { name: "辰时", time: "07:00-09:00", icon: "🐲", organ: "胃", meridian: "手阳明大肠经", wuxing: "土", wuyin: "宫", color: "#8b5a2b" },
+  { name: "巳时", time: "09:00-11:00", icon: "🐍", organ: "脾", meridian: "足太阴脾经", wuxing: "土", wuyin: "宫", color: "#8b5a2b" },
+  { name: "午时", time: "11:00-13:00", icon: "🐴", organ: "心", meridian: "手少阴心经", wuxing: "火", wuyin: "徵", color: "#c04a4a" },
+  { name: "未时", time: "13:00-15:00", icon: "🐑", organ: "小肠", meridian: "手太阳小肠经", wuxing: "火", wuyin: "徵", color: "#c04a4a" },
+  { name: "申时", time: "15:00-17:00", icon: "🐵", organ: "膀胱", meridian: "足太阳膀胱经", wuxing: "水", wuyin: "羽", color: "#4a7ba7" },
+  { name: "酉时", time: "17:00-19:00", icon: "🐔", organ: "肾", meridian: "足少阴肾经", wuxing: "水", wuyin: "羽", color: "#4a7ba7" },
+  { name: "戌时", time: "19:00-21:00", icon: "🐶", organ: "心包", meridian: "手厥阴心包经", wuxing: "火", wuyin: "徵", color: "#c04a4a" },
+  { name: "亥时", time: "21:00-23:00", icon: "🐷", organ: "三焦", meridian: "手少阳三焦经", wuxing: "水", wuyin: "羽", color: "#4a7ba7" }
+];
+
+const WUYIN_DESC = {
+  "角": { desc: "属木，通肝，舒缓", audio: "角调音疗《紫竹调》" },
+  "徵": { desc: "属火，通心，振奋", audio: "徵调音疗《百鸟朝凤》" },
+  "宫": { desc: "属土，通脾，安神", audio: "宫调音疗《阳春白雪》" },
+  "商": { desc: "属金，通肺，收敛", audio: "商调音疗《将军令》" },
+  "羽": { desc: "属水，通肾，润下", audio: "羽调音疗《梅花三弄》" }
+};
+
+const SOLAR_TERMS = [
+  { name: "立春", date: "2月4日", season: "春", point: "阳气初生，养肝护胆", yi: "辛温发散、升发阳气", ji: "酸涩收敛", activity: "舒展身体、早睡" },
+  { name: "雨水", date: "2月19日", season: "春", point: "湿气渐起，健脾祛湿", yi: "健脾利湿、温补脾阳", ji: "生冷寒凉", activity: "散步、艾灸足三里" },
+  { name: "惊蛰", date: "3月6日", season: "春", point: "阳气勃发，肝气升发", yi: "清肝明目、疏肝理气", ji: "油腻厚味", activity: "伸筋拔骨、踏青" },
+  { name: "春分", date: "3月21日", season: "春", point: "阴阳平衡，肝木旺盛", yi: "平衡阴阳、疏肝健脾", ji: "偏热偏寒", activity: "慢跑、太极" },
+  { name: "清明", date: "4月5日", season: "春", point: "肝气升发，阳气渐旺", yi: "清肝火、利咽", ji: "燥热辛辣", activity: "登高、舒缓散步" },
+  { name: "谷雨", date: "4月20日", season: "春", point: "雨水增多，湿邪易犯", yi: "祛湿健脾、疏肝", ji: "生冷瓜果", activity: "八段锦、太极" },
+  { name: "立夏", date: "5月5日", season: "夏", point: "阳气极盛，养心护心", yi: "清心降火、养心安神", ji: "辛辣刺激", activity: "午休、静心" },
+  { name: "小满", date: "5月21日", season: "夏", point: "湿热初起，健脾祛湿", yi: "健脾利湿、清心火", ji: "油腻甜腻", activity: "八段锦、游泳" },
+  { name: "芒种", date: "6月6日", season: "夏", point: "湿热交蒸，清暑利湿", yi: "清热解暑、健脾", ji: "肥甘厚味", activity: "瑜伽、游泳" },
+  { name: "夏至", date: "6月21日", season: "夏", point: "阳气至极，养心固本", yi: "清心火、养心阴", ji: "冰镇寒凉", activity: "静坐、冥想" },
+  { name: "小暑", date: "7月7日", season: "夏", point: "暑湿并重，健脾祛湿", yi: "清热祛湿、养心安神", ji: "生冷油腻", activity: "散步、游泳" },
+  { name: "大暑", date: "7月23日", season: "夏", point: "暑热最盛，养心护脾", yi: "清热解暑、生津止渴", ji: "辛辣燥热", activity: "静养、室内活动" },
+  { name: "立秋", date: "8月7日", season: "秋", point: "秋燥渐起，润肺养阴", yi: "润肺生津、滋阴", ji: "辛燥发散", activity: "登山、慢跑" },
+  { name: "处暑", date: "8月23日", season: "秋", point: "暑热渐退，燥气渐盛", yi: "润肺养阴、健脾", ji: "辛辣", activity: "慢跑、太极" },
+  { name: "白露", date: "9月8日", season: "秋", point: "秋燥渐盛，润肺生津", yi: "润肺、健脾", ji: "寒凉生冷", activity: "散步、瑜伽" },
+  { name: "秋分", date: "9月23日", season: "秋", point: "阴阳平衡，燥气当令", yi: "滋阴润燥、平衡阴阳", ji: "辛燥", activity: "太极、八段锦" },
+  { name: "寒露", date: "10月8日", season: "秋", point: "寒气渐盛，润肺养阴", yi: "润肺养阴、健脾", ji: "辛辣刺激、生冷", activity: "慢跑、太极" },
+  { name: "霜降", date: "10月23日", season: "秋", point: "秋末冬初，防寒润燥", yi: "健脾润燥、温补", ji: "寒凉生冷", activity: "八段锦、太极" },
+  { name: "立冬", date: "11月7日", season: "冬", point: "冬藏开始，养肾固本", yi: "补肾温阳、藏精", ji: "寒凉生冷", activity: "早睡、静养" },
+  { name: "小雪", date: "11月22日", season: "冬", point: "寒气渐盛，温补肾阳", yi: "温补、补肾", ji: "寒凉、辛辣", activity: "静养、散步" },
+  { name: "大雪", date: "12月7日", season: "冬", point: "阴寒极盛，温补肾阳", yi: "温补、固本", ji: "生冷", activity: "静养、室内运动" },
+  { name: "冬至", date: "12月22日", season: "冬", point: "阴气至极，一阳生", yi: "温阳固本、补肾", ji: "寒凉", activity: "静养、早睡" },
+  { name: "小寒", date: "1月5日", season: "冬", point: "寒气极盛，温阳补肾", yi: "温补、补肾阳", ji: "寒凉生冷", activity: "静养、艾灸" },
+  { name: "大寒", date: "1月20日", season: "冬", point: "冬将尽，春将至", yi: "温补、调和阴阳", ji: "寒凉", activity: "静养、备年" }
+];
+
+const CONSTITUTIONS = ["平和质", "气虚质", "阳虚质", "阴虚质", "痰湿质", "湿热质", "血瘀质", "气郁质", "特禀质"];
+
+const RECIPES = {
+  "白露": {
+    "平和质": { name: "白梨百合粥", desc: "润肺生津，防秋燥，平和体质秋季首选" },
+    "气虚质": { name: "桂圆山药粥", desc: "补气健脾，安神润燥，气虚乏力者宜" },
+    "阳虚质": { name: "核桃芝麻糊", desc: "温补肾阳，乌发润燥，秋凉阳虚者宜" },
+    "阴虚质": { name: "沙参玉竹炖鸭", desc: "滋阴润肺，生津止渴，秋燥阴虚者宜" },
+    "痰湿质": { name: "陈皮薏米粥", desc: "健脾祛湿，理气化痰，湿困者宜" },
+    "湿热质": { name: "竹叶薏仁茶", desc: "清利湿热，降火解毒，湿热体质调养" },
+    "血瘀质": { name: "山楂陈皮饮", desc: "活血化瘀，理气消食，血瘀气滞者宜" },
+    "气郁质": { name: "玫瑰花陈皮茶", desc: "疏肝理气，解郁安神，情志不畅者宜" },
+    "特禀质": { name: "黄芪防风粥", desc: "益气固表，抗过敏，特禀体质秋调" }
+  },
+  "秋分": {
+    "平和质": { name: "南瓜板栗粥", desc: "滋阴润燥，平衡阴阳，秋分平和首选" },
+    "气虚质": { name: "黄芪炖鸡", desc: "补气健脾，润肺养血，气虚体弱者宜" },
+    "阳虚质": { name: "当归生姜羊肉汤", desc: "温阳补血，驱寒暖身，阳虚怕冷者宜" },
+    "阴虚质": { name: "百合银耳羹", desc: "滋阴润燥，清心安神，秋分阴虚者宜" },
+    "痰湿质": { name: "薏米赤豆汤", desc: "健脾祛湿，利水消肿，湿浊困脾者宜" },
+    "湿热质": { name: "凉拌苦瓜", desc: "清热燥湿，降火解毒，湿热困重者宜" },
+    "血瘀质": { name: "玫瑰花山楂饮", desc: "活血化瘀，理气疏肝，血瘀气滞者宜" },
+    "气郁质": { name: "陈皮玫瑰花茶", desc: "疏肝理气，解郁宽胸，情绪不畅者宜" },
+    "特禀质": { name: "乌梅甘草茶", desc: "抗过敏，益气生津，特禀体质秋调" }
+  },
+  "寒露": {
+    "平和质": { name: "清炒山药木耳", desc: "健脾益肾，滋阴润燥，秋季平和养生首选" },
+    "气虚质": { name: "黄芪山药炖鸡", desc: "补气固表，健脾养胃，适合秋季气虚乏力者" },
+    "阳虚质": { name: "生姜羊肉汤", desc: "温阳散寒，补气养血，秋季怕冷者宜食" },
+    "阴虚质": { name: "百合银耳羹", desc: "滋阴润肺，生津止渴，秋燥口渴者宜" },
+    "痰湿质": { name: "陈皮茯苓粥", desc: "健脾祛湿，化痰理气，湿浊困脾者宜" },
+    "湿热质": { name: "薏米冬瓜汤", desc: "清热利湿，健脾消肿，湿热困重者宜" },
+    "血瘀质": { name: "山楂玫瑰花茶", desc: "活血化瘀，疏肝理气，血瘀气滞者宜" },
+    "气郁质": { name: "玫瑰香附茶", desc: "疏肝解郁，理气宽胸，情志不畅者宜" },
+    "特禀质": { name: "红枣桂圆小米粥", desc: "健脾益气，养血安神，增强免疫，过敏体质调养" }
+  },
+  "霜降": {
+    "平和质": { name: "柿子山药粥", desc: "健脾养胃，润肺防燥，秋末平和首选" },
+    "气虚质": { name: "黄芪核桃粥", desc: "补气固表，益肾养肺，气虚体弱者宜" },
+    "阳虚质": { name: "生姜羊肉汤", desc: "温中散寒，补阳气，秋末阳虚者宜" },
+    "阴虚质": { name: "麦冬玉竹炖鸭", desc: "滋阴润肺，生津止渴，秋燥阴虚者宜" },
+    "痰湿质": { name: "白萝卜陈皮汤", desc: "理气化痰，健脾祛湿，湿浊者宜" },
+    "湿热质": { name: "凉拌芦笋", desc: "清热利湿，解毒降火，湿热体质调养" },
+    "血瘀质": { name: "丹参山楂饮", desc: "活血化瘀，通络养血，血瘀体弱者宜" },
+    "气郁质": { name: "佛手陈皮茶", desc: "疏肝理气，和胃宽胸，情志不畅者宜" },
+    "特禀质": { name: "黄芪白术粥", desc: "益气固表，增强免疫，特禀体质秋末调" }
+  },
+  "立冬": {
+    "平和质": { name: "枸杞炖鸭", desc: "滋阴补肾，秋冬进补，平和体质宜食" },
+    "气虚质": { name: "黄芪炖排骨", desc: "补气升阳，健脾益卫，气虚体弱冬补佳品" },
+    "阳虚质": { name: "当归羊肉汤", desc: "温阳补肾，活血散寒，冬寒阳虚者首选" },
+    "阴虚质": { name: "西洋参炖乌鸡", desc: "滋阴补气，清虚热，冬燥阴虚者宜" },
+    "痰湿质": { name: "赤小豆薏米粥", desc: "健脾祛湿，利尿消肿，湿浊者宜常食" },
+    "湿热质": { name: "冬瓜薏米汤", desc: "清热利湿，健脾消胀，湿热体质冬调" },
+    "血瘀质": { name: "黑豆红枣粥", desc: "活血化瘀，养血安神，血瘀体弱者宜" },
+    "气郁质": { name: "陈皮佛手茶", desc: "疏肝理气，健脾化痰，情绪不畅者宜" },
+    "特禀质": { name: "党参黄芪炖瘦肉", desc: "补气固表，增强免疫，特禀体质冬补" }
+  }
+};
+
+const INCENSE_RECIPES = [
+  { name: "柏子香", source: "《香乘》", desc: "清心神，安睡眠，子时睡前适用", ingredients: ["柏子仁", "沉香", "檀香"], wuxing: "水" },
+  { name: "梅影香", source: "《香乘》", desc: "疏肝解郁，春时肝气郁滞者适用", ingredients: ["梅花", "沉香", "苏合香"], wuxing: "木" },
+  { name: "苏合香丸", source: "《太平惠民和剂局方》", desc: "温通心阳，醒神开窍，午时心经当令适用", ingredients: ["苏合香", "龙脑", "檀香", "丁香"], wuxing: "火" },
+  { name: "桂花香", source: "《香乘》", desc: "健脾祛湿，温中散寒，长夏湿困者宜", ingredients: ["桂花", "白芷", "苍术"], wuxing: "土" },
+  { name: "降真香", source: "《本草纲目》", desc: "降气敛肺，安神定志，秋季燥咳者适用", ingredients: ["降真香", "白檀", "乳香"], wuxing: "金" }
+];
+
+const DEVICES = [
+  { id: "d1", name: "智能音箱", icon: "🔊", status: "online", response: "待响应" },
+  { id: "d2", name: "香薰机", icon: "🕯", status: "online", response: "待响应" },
+  { id: "d3", name: "按摩椅", icon: "💆", status: "online", response: "待响应" },
+  { id: "d4", name: "氛围灯", icon: "💡", status: "online", response: "待响应" },
+  { id: "d5", name: "荣耀手表", icon: "⌚", status: "online", response: "待响应" },
+  { id: "d6", name: "手环", icon: "📿", status: "online", response: "待响应" }
+];
+
+const API_ENDPOINTS = [
+  { method: "GET", path: "/api/v1/current-shichen" },
+  { method: "GET", path: "/api/v1/prescriptions/current" },
+  { method: "GET", path: "/api/v1/prescriptions?date=..." },
+  { method: "GET", path: "/api/v1/devices" },
+  { method: "POST", path: "/api/v1/devices" },
+  { method: "PUT", path: "/api/v1/devices/{id}/capabilities" },
+  { method: "POST", path: "/api/v1/devices/{id}/commands" },
+  { method: "GET", path: "/api/v1/solar-terms/current" },
+  { method: "GET", path: "/api/v1/knowledge/constitutions" },
+  { method: "GET", path: "/api/v1/knowledge/recipes?term=&constitution=" },
+  { method: "GET", path: "/api/v1/incense?shichen=" },
+  { method: "GET", path: "/api/v1/gongfa/breathing" },
+  { method: "POST", path: "/api/v1/events/status" },
+  { method: "GET", path: "/api/v1/logs" }
+];
+
+// ============ 状态 ============
+let currentShichenIndex = getCurrentShichenIndex();
+let manualOverride = false;
+let demoH5Mode = false;       // 一键演示模式下，clock 使用虚拟时间
+let demoH5VirtualNow = null;  // 虚拟时间基准
+let currentConstitution = "平和质";
+let breathInterval = null;
+let breathActive = false;
+let sitInterval = null;
+let sitSeconds = 0;
+let sitActive = false;
+
+function getH5ClockNow() {
+  if (demoH5Mode && demoH5VirtualNow) return demoH5VirtualNow;
+  return new Date();
+}
+
+// ============ 初始化 ============
+document.addEventListener("DOMContentLoaded", () => {
+  init();
+  setInterval(updateClock, 1000);
+});
+
+function init() {
+  renderShichenBanner();
+  renderPrescription();
+  renderDevices();
+  renderConstitutionSelector();
+  renderTermRecipe();
+  renderIncense();
+  renderAPI();
+  renderLog();
+  setupTabs();
+  setupTimeSlider();
+}
+
+// ============ 时间轴 ============
+function getCurrentShichenIndex() {
+  const h = new Date().getHours();
+  if (h >= 23 || h < 1) return 0; // 子
+  if (h < 3) return 1; // 丑
+  if (h < 5) return 2; // 寅
+  if (h < 7) return 3; // 卯
+  if (h < 9) return 4; // 辰
+  if (h < 11) return 5; // 巳
+  if (h < 13) return 6; // 午
+  if (h < 15) return 7; // 未
+  if (h < 17) return 8; // 申
+  if (h < 19) return 9; // 酉
+  if (h < 21) return 10; // 戌
+  return 11; // 亥
+}
+
+function setupTimeSlider() {
+  const slider = document.getElementById("timeSlider");
+  slider.value = currentShichenIndex;
+  slider.addEventListener("input", (e) => {
+    manualOverride = true;
+    currentShichenIndex = parseInt(e.target.value);
+    refreshAll();
+    updateClock();   // 让时钟显示跟随虚拟/手动时辰
+  });
+}
+
+function updateClock() {
+  let now = new Date();
+  if (demoH5Mode && demoH5VirtualNow) now = demoH5VirtualNow;   // 演示模式用虚拟时间
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  document.getElementById("sc-clock").textContent = `${hh}:${mm}`;
+  if (!manualOverride && !demoH5Mode) {   // 演示模式下不自动跟随真实时间
+    currentShichenIndex = getCurrentShichenIndex();
+    refreshAll();
+  }
+}
+
+// ============ 渲染 ============
+function refreshAll() {
+  renderShichenBanner();
+  renderPrescription();
+  renderIncense();
+  renderDevices();
+  renderTermRecipe();
+  updateSlider();
+}
+
+function renderShichenBanner() {
+  const sc = SHICHEN[currentShichenIndex];
+  document.getElementById("sc-icon").textContent = sc.icon;
+  document.getElementById("sc-name").textContent = sc.name;
+  document.getElementById("sc-time-detail").textContent = `${sc.time} · ${sc.organ} · ${sc.meridian}`;
+  document.getElementById("time-display").textContent = `${sc.time} · ${sc.name}（${sc.organ}经）`;
+}
+
+function updateSlider() {
+  document.getElementById("timeSlider").value = currentShichenIndex;
+}
+
+function renderPrescription() {
+  const sc = SHICHEN[currentShichenIndex];
+  const wuyin = WUYIN_DESC[sc.wuyin];
+  const isSleep = currentShichenIndex >= 0 && currentShichenIndex <= 2 || currentShichenIndex === 11;
+  const isMorning = currentShichenIndex >= 3 && currentShichenIndex <= 6;
+  const isAfternoon = currentShichenIndex >= 7 && currentShichenIndex <= 10;
+
+  let scenario, actions = [];
+
+  // 每时辰当令脏腑 + 对应场景动作描述，让处方在演示中"每个时辰都不同"
+  const organFocus = {
+    子: { focus: "胆气归藏", yin: "羽" },
+    丑: { focus: "肝血蓄养", yin: "角" },
+    寅: { focus: "肺气肃降", yin: "商" },
+    卯: { focus: "肠腑通降", yin: "商" },
+    辰: { focus: "胃气受纳", yin: "宫" },
+    巳: { focus: "脾运健旺", yin: "宫" },
+    午: { focus: "心神清明", yin: "徵" },
+    未: { focus: "清浊分利", yin: "徵" },
+    申: { focus: "水道通利", yin: "商" },
+    酉: { focus: "肾气封藏", yin: "羽" },
+    戌: { focus: "血脉调和", yin: "徵" },
+    亥: { focus: "气机通畅", yin: "宫" }
+  };
+  const fo = organFocus[sc.name] || { focus: sc.organ + "当令", yin: sc.wuyin };
+
+  if (isSleep) {
+    scenario = "睡眠场景 · " + sc.name + "（" + fo.focus + "）";
+    actions = [
+      { label: "智能音箱", value: "播放" + fo.yin + "调安眠音疗" },
+      { label: "香薰机", value: "扩散安神香（柏子香）· " + sc.organ + "时助眠" },
+      { label: "荣耀手表", value: "开启" + sc.organ + "时睡眠监测模式" },
+      { label: "氛围灯", value: "切换暖光·调暗至 20% · 配合" + fo.focus },
+      { label: "处方时长", value: "持续至次日 05:00 · " + sc.organ + "经当令" }
+    ];
+  } else if (isMorning) {
+    scenario = "办公场景 · " + sc.name + "（" + fo.focus + "）";
+    actions = [
+      { label: "智能音箱", value: "播放" + fo.yin + "调提振音疗" },
+      { label: "按摩椅", value: "舒缓模式 15 分钟 · 助" + fo.focus },
+      { label: "荣耀手表", value: "每小时提醒起身活动 · " + sc.organ + "时防郁" },
+      { label: "香薰机", value: "扩散提神香（桂花香）· " + sc.organ + "时醒神" },
+      { label: "处方时长", value: "2 小时 · " + sc.organ + "经当令时段" }
+    ];
+  } else {
+    scenario = "专注场景 · " + sc.name + "时（" + fo.focus + "）";
+    actions = [
+      { label: "智能音箱", value: "播放" + fo.yin + "调静心音疗" },
+      { label: "香薰机", value: "扩散静心香（降真香）· 敛" + sc.organ + "" },
+      { label: "氛围灯", value: "冷白光·亮度 60% · 助" + fo.focus },
+      { label: "按摩椅", value: "颈肩模式 20 分钟 · 配合" + sc.organ + "经当令" },
+      { label: "处方时长", value: "2 小时 · " + sc.organ + "经当令时段" }
+    ];
+  }
+
+  let html = `<p style="font-size:11px;color:var(--c-gray);margin-bottom:6px;">🏷 场景：${scenario}</p><ul>`;
+  actions.forEach(a => {
+    html += `<li><span class="li-label">${a.label}</span><span class="li-value">${a.value}</span></li>`;
+  });
+  html += `</ul>`;
+  html += `<p style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--c-border);font-size:11px;color:var(--c-primary);">
+    🎵 五音：${fo.yin} · ${wuyin.desc} ｜ 🔮 五行：${sc.wuxing} ｜ 📖 出处：《素问·金匮真言论》
+  </p>`;
+  document.getElementById("prescription-content").innerHTML = html;
+}
+
+function renderDevices() {
+  const sc = SHICHEN[currentShichenIndex];
+  const grid = document.getElementById("device-grid");
+  let html = "";
+
+  // 根据当前时辰动态生成设备动作，让设备面板在演示中"每个时辰都不同"
+  const deviceActions = {
+    "智能音箱": `播放${WUYIN_DESC[sc.wuyin].audio}`,
+    "香薰机": `扩散${sc.wuxing === "水" ? "安神" : sc.wuxing === "木" ? "疏肝" : sc.wuxing === "火" ? "温通" : sc.wuxing === "土" ? "健脾" : "敛肺"}香 · ${sc.organ}时`,
+    "按摩椅": `${sc.organ}时舒缓模式 · 助${sc.organ}气血`,
+    "氛围灯": `${sc.organ}时暖光引导 · 亮度 ${30 + (currentShichenIndex * 5) % 40}%`,
+    "荣耀手表": `监测${sc.organ}时${sc.organ}经当令`,
+    "手环": `提醒${sc.organ}时静坐冥想`
+  };
+
+  DEVICES.forEach(d => {
+    const action = deviceActions[d.name] || d.response;
+    html += `<div class="device-card">
+      <div class="device-icon">${d.icon}</div>
+      <div class="device-name">${d.name}</div>
+      <span class="device-status ${d.status}">${d.status === "online" ? "🟢 在线" : "🟠 响应中"}</span>
+      <div class="device-response">📥 ${action}</div>
+    </div>`;
+  });
+  grid.innerHTML = html;
+}
+
+function renderConstitutionSelector() {
+  const container = document.getElementById("constitution-selector");
+  let html = "";
+  CONSTITUTIONS.forEach(c => {
+    const cls = c === currentConstitution ? "constitution-btn active" : "constitution-btn";
+    html += `<button class="${cls}" onclick="setConstitution('${c}')">${c}</button>`;
+  });
+  container.innerHTML = html;
+}
+
+function setConstitution(c) {
+  currentConstitution = c;
+  renderConstitutionSelector();
+  renderTermRecipe();
+}
+
+function getCurrentTerm() {
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  // 简化映射
+  const termMap = [
+    { name: "立春", month: 2, day: 4 }, { name: "雨水", month: 2, day: 19 },
+    { name: "惊蛰", month: 3, day: 6 }, { name: "春分", month: 3, day: 21 },
+    { name: "清明", month: 4, day: 5 }, { name: "谷雨", month: 4, day: 20 },
+    { name: "立夏", month: 5, day: 5 }, { name: "小满", month: 5, day: 21 },
+    { name: "芒种", month: 6, day: 6 }, { name: "夏至", month: 6, day: 21 },
+    { name: "小暑", month: 7, day: 7 }, { name: "大暑", month: 7, day: 23 },
+    { name: "立秋", month: 8, day: 7 }, { name: "处暑", month: 8, day: 23 },
+    { name: "白露", month: 9, day: 8 }, { name: "秋分", month: 9, day: 23 },
+    { name: "寒露", month: 10, day: 8 }, { name: "霜降", month: 10, day: 23 },
+    { name: "立冬", month: 11, day: 7 }, { name: "小雪", month: 11, day: 22 },
+    { name: "大雪", month: 12, day: 7 }, { name: "冬至", month: 12, day: 22 },
+    { name: "小寒", month: 1, day: 5 }, { name: "大寒", month: 1, day: 20 }
+  ];
+  let current = termMap[termMap.length - 1]; // 大寒
+  for (const t of termMap) {
+    if (m > t.month || (m === t.month && d >= t.day)) current = t;
+  }
+  return current.name;
+}
+
+function renderTermRecipe() {
+  const term = getCurrentTerm();
+  const termData = SOLAR_TERMS.find(t => t.name === term);
+  // 若当前节气无食谱数据，则往前回溯最近有数据的节气
+  const termOrder = ["立春","雨水","惊蛰","春分","清明","谷雨","立夏","小满","芒种","夏至","小暑","大暑","立秋","处暑","白露","秋分","寒露","霜降","立冬","小雪","大雪","冬至","小寒","大寒"];
+  let recipeKey = term;
+  if (!RECIPES[recipeKey]) {
+    let idx = termOrder.indexOf(term);
+    for (let i = idx - 1; i >= 0; i--) {
+      if (RECIPES[termOrder[i]]) { recipeKey = termOrder[i]; break; }
+    }
+    if (!RECIPES[recipeKey]) recipeKey = "白露"; // 兜底
+  }
+  const recipe = RECIPES[recipeKey][currentConstitution] || { name: "时令养生餐", desc: "根据节气与体质综合推荐" };
+
+  let html = `<div class="term-card">
+    <h3>🍃 ${term}（${termData.date}）· ${termData.season}季</h3>
+    <div class="term-date">养生重点：${termData.point}</div>
+    <div class="term-section">
+      <h4>✅ 宜食</h4><p>${termData.yi}</p>
+    </div>
+    <div class="term-section">
+      <h4>❌ 忌食</h4><p>${termData.ji}</p>
+    </div>
+    <div class="term-section">
+      <h4>🌿 养生活动</h4><p>${termData.activity}</p>
+    </div>
+  </div>`;
+
+  html += `<div class="term-card">
+    <h3>🍽 您的专属食谱（${currentConstitution}）</h3>
+    <div class="recipe-item">
+      <h5>${recipe.name}</h5>
+      <div class="recipe-desc">${recipe.desc}</div>
+    </div>
+    <p style="font-size:10px;color:var(--c-gray);margin-top:8px;">📖 出处：《黄帝内经·四气调神大论》"食岁谷以全其真" ·《灵枢·五味》"五谷为养"</p>
+  </div>`;
+
+  document.getElementById("term-recipe-content").innerHTML = html;
+}
+
+function renderIncense() {
+  const sc = SHICHEN[currentShichenIndex];
+  let html = `<div class="incense-card">
+    <h3>🕯 当前时辰香方推荐</h3>
+    <div class="incense-source">${sc.name} · ${sc.organ}经当令 · 宜用${sc.wuxing}属性香</div>
+    <div class="incense-desc">${sc.wuxing === "水" ? "宜用清凉安神之香，如柏子香、降真香" : sc.wuxing === "木" ? "宜用疏肝解郁之香，如梅影香" : sc.wuxing === "火" ? "宜用温通心阳之香，如苏合香丸" : sc.wuxing === "土" ? "宜用健脾祛湿之香，如桂花香" : "宜用敛肺之香，如降真香"}</div>
+  </div>`;
+
+  INCENSE_RECIPES.forEach(r => {
+    const match = r.wuxing === sc.wuxing;
+    html += `<div class="incense-card" style="${match ? 'border-left: 3px solid var(--c-primary);' : 'opacity:0.7;'}">
+      <h3>${match ? "⭐" : ""} ${r.name}</h3>
+      <div class="incense-source">${r.source} · 五行属${r.wuxing}</div>
+      <div class="incense-desc">${r.desc}</div>
+      <div class="incense-ingredients">
+        ${r.ingredients.map(i => `<span class="incense-tag">${i}</span>`).join("")}
+      </div>
+    </div>`;
+  });
+
+  document.getElementById("incense-content").innerHTML = html;
+}
+
+function renderAPI() {
+  const container = document.getElementById("api-endpoints");
+  let html = "";
+  API_ENDPOINTS.forEach(ep => {
+    html += `<div class="endpoint-item"><span class="method ${ep.method}">${ep.method}</span><span class="endpoint-path">${ep.path}</span></div>`;
+  });
+  container.innerHTML = html;
+}
+
+// ============ Tab 切换 ============
+function setupTabs() {
+  document.querySelectorAll(".tab-item").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab-item").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("panel-" + tab.dataset.panel).classList.add("active");
+    });
+  });
+}
+
+// ============ 呼吸训练 ============
+function toggleBreath() {
+  breathActive = !breathActive;
+  const circle = document.getElementById("breath-circle");
+  const text = document.getElementById("breath-text");
+  const timer = document.getElementById("breath-timer");
+  if (breathActive) {
+    circle.classList.add("active");
+    let phase = "inhale";
+    let sec = 0;
+    text.textContent = "吸气";
+    timer.textContent = "4s";
+    breathInterval = setInterval(() => {
+      sec++;
+      if (phase === "inhale" && sec > 4) { phase = "exhale"; sec = 1; text.textContent = "呼气"; }
+      if (phase === "exhale" && sec > 6) { phase = "inhale"; sec = 1; text.textContent = "吸气"; }
+      timer.textContent = `${phase === "inhale" ? "吸" : "呼"} ${sec}s`;
+    }, 1000);
+  } else {
+    circle.classList.remove("active");
+    clearInterval(breathInterval);
+    text.textContent = "点击开始";
+    timer.textContent = "";
+  }
+}
+
+// ============ 静坐计时 ============
+function toggleSit() {
+  sitActive = !sitActive;
+  const btn = document.getElementById("sit-btn");
+  if (sitActive) {
+    btn.textContent = "暂停静坐";
+    btn.style.background = "var(--c-red)";
+    sitInterval = setInterval(() => {
+      sitSeconds++;
+      const m = Math.floor(sitSeconds / 60);
+      const s = sitSeconds % 60;
+      document.getElementById("sit-timer").textContent = `${m}:${String(s).padStart(2, "0")}`;
+    }, 1000);
+  } else {
+    btn.textContent = "继续静坐";
+    btn.style.background = "var(--c-primary)";
+    clearInterval(sitInterval);
+  }
+}
+
+// ============ 日志 ============
+function renderLog() {
+  const logs = [
+    { time: "21:30", msg: "[API] GET /api/v1/current-shichen → 200 OK" },
+    { time: "21:30", msg: "[ENGINE] 处方生成成功 (pid: p-20261002-2130)" },
+    { time: "21:30", msg: "[DEVICE] 智能音箱 → 收到指令: play_audio" },
+    { time: "21:30", msg: "[DEVICE] 香薰机 → 收到指令: diffuse" },
+    { time: "21:31", msg: "[DEVICE] 荣耀手表 → 收到指令: sleep_monitor" },
+    { time: "21:31", msg: "[SYSTEM] 心跳包更新 · 6/6 设备在线" }
+  ];
+  const container = document.getElementById("system-log");
+  container.innerHTML = logs.map(l => `<div class="log-line"><span class="log-time">${l.time}</span>${l.msg}</div>`).join("");
+}
+
+// ============ 真实设备联动引擎（浏览器原生 API 模拟） ============
+// 移动端原生支持：Web Audio API + Vibration API + Notification + Screen brightness filter
+
+let h5RealDevicesEnabled = true;
+let h5AudioCtx = null;
+let h5AudioNodes = [];
+let h5CurrentAudioName = "";
+
+function toggleH5RealDevices() {
+  h5RealDevicesEnabled = !h5RealDevicesEnabled;
+  const toggle = document.getElementById("deviceToggle");
+  const label = document.getElementById("deviceToggleLabel");
+  if (toggle) toggle.classList.toggle("on", h5RealDevicesEnabled);
+  if (label) label.textContent = h5RealDevicesEnabled ? "🔌 真实设备联动 · 已开启" : "🔇 真实设备联动 · 已关闭";
+  if (!h5RealDevicesEnabled) h5StopAllDevices();
+}
+
+function getH5AudioCtx() {
+  if (!h5AudioCtx) {
+    try { h5AudioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { return null; }
+  }
+  if (h5AudioCtx.state === "suspended") h5AudioCtx.resume();
+  return h5AudioCtx;
+}
+
+// 播放五音音疗
+function h5PlayWuYin(wuyin) {
+  const ctx = getH5AudioCtx();
+  if (!ctx) return;
+  h5StopAllAudio();
+  const freqMap = { 宫: 261.63, 商: 293.66, 角: 329.63, 徵: 392.00, 羽: 440.00 };
+  const songMap = { 宫: "阳春白雪", 商: "将军令", 角: "紫竹调", 徵: "百鸟朝凤", 羽: "梅花三弄" };
+  const base = freqMap[wuyin] || 261.63;
+  h5CurrentAudioName = `${wuyin}调 · 《${songMap[wuyin] || "古乐"}》`;
+  const nodes = [];
+  [base, base * 1.5, base * 2].forEach((f, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = f;
+    const t = ctx.currentTime + i * 0.5;
+    gain.gain.value = 0;
+    gain.gain.linearRampToValueAtTime(0.1, t + 0.2);
+    gain.gain.linearRampToValueAtTime(0, t + 1.2);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + 1.3);
+    nodes.push(osc, gain);
+  });
+  h5AudioNodes = nodes;
+}
+
+function h5StopAllAudio() {
+  h5AudioNodes.forEach(n => { try { n.stop && n.stop(); n.disconnect && n.disconnect(); } catch(e){} });
+  h5AudioNodes = [];
+  h5CurrentAudioName = "";
+}
+
+// 屏幕调光（模拟氛围灯）
+function h5SetBrightness(level) {
+  const darken = Math.max(0, Math.min(1, 1 - level));
+  const filter = darken > 0.02 ? `brightness(${(1 - darken * 0.5).toFixed(2)})` : "";
+  document.documentElement.style.transition = "filter 0.8s ease";
+  document.documentElement.style.filter = filter;
+}
+
+function h5ResetBrightness() {
+  document.documentElement.style.filter = "";
+}
+
+// 按摩椅微震
+function h5Vibrate(ms) {
+  if (navigator.vibrate) navigator.vibrate(ms);
+}
+
+// 手环提醒
+function h5ShowReminder(title, body) {
+  const toast = document.createElement("div");
+  toast.style.cssText = "position:fixed;top:70px;left:16px;right:16px;z-index:9999;background:#2d2118;color:#f5f0e8;padding:12px 16px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,0.3);font-size:13px;transition:opacity 0.4s ease, transform 0.4s ease;";
+  toast.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><span>📿</span><div><strong>${title}</strong><br><span style="font-size:11px;opacity:0.8;">${body}</span></div></div>`;
+  document.body.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = "0"; toast.style.transform = "translateY(-8px)"; }, 2500);
+  setTimeout(() => toast.remove(), 3100);
+  if (Notification && Notification.permission === "granted") {
+    new Notification(title, { body, silent: true });
+  }
+}
+
+// 一键驱动所有虚拟设备（移动端）
+function h5DriveDevices() {
+  if (!h5RealDevicesEnabled) return;
+  const sc = SHICHEN[currentShichenIndex];
+  h5PlayWuYin(sc.wuyin);
+  // 按时辰自动调光：睡眠时辰暗、白天亮
+  const isNight = currentShichenIndex >= 0 && currentShichenIndex <= 2 || currentShichenIndex === 11;
+  h5SetBrightness(isNight ? 0.4 : 0.85);
+  // 场景提醒：子时/丑时/亥时睡眠提醒
+  if (currentShichenIndex === 0 || currentShichenIndex === 11) {
+    h5ShowReminder("智能手环提醒", "已进入睡眠时辰，建议放松准备入睡");
+  }
+  if (currentShichenIndex === 3) {
+    h5ShowReminder("智能手环提醒", "卯时大肠经当令，建议起床喝温水");
+  }
+  if (currentShichenIndex === 5) {
+    h5ShowReminder("智能手环提醒", "巳时脾经当令，建议专注工作");
+  }
+}
+
+function h5StopAllDevices() {
+  h5StopAllAudio();
+  h5ResetBrightness();
+}
+
+// ============ 一键演示模式 ============
+let demoH5Timer = null;
+let demoH5Running = false;
+let demoH5StartIdx = 0;
+
+function toggleDemo() {
+  const btn = document.getElementById("demoToggle");
+  if (demoH5Running) {
+    clearInterval(demoH5Timer);
+    demoH5Running = false;
+    demoH5Mode = false; demoH5VirtualNow = null;   // 恢复真实时钟
+    h5StopAllDevices();                            // 停止设备联动
+    btn.classList.remove("playing");
+    btn.textContent = "一键演示 · 时辰流转";
+    manualOverride = false;
+    return;
+  }
+  demoH5Running = true;
+  demoH5Mode = true;                                // 启用虚拟时钟
+  if (Notification && Notification.permission === "default") Notification.requestPermission();
+  btn.classList.add("playing");
+  btn.textContent = "演示中 · 点击暂停";
+
+  const slider = document.getElementById("timeSlider");
+  let step = currentShichenIndex;                   // 从当前时辰开始，而非从 0
+  demoH5StartIdx = currentShichenIndex;
+  const baseReal = new Date();                      // 记录真实基准时刻
+
+  demoH5Timer = setInterval(() => {
+    step = (step + 1) % 12;
+    // 虚拟时间：小时 = 该时辰中点，分/秒沿用真实时间 → 视觉上连续不跳变
+    const sc = SHICHEN[step];
+    // SHICHEN 用 time: "23:00-01:00" 字符串格式，需解析出小时
+    const parts = sc.time.split("-");
+    const startH = parseInt(parts[0].split(":")[0]);
+    const endH = parseInt(parts[1].split(":")[0]);
+    // 处理跨日（如子时 23:00-01:00，start=23, end=1 → 中点 = 0）
+    const hourMid = endH < startH ? 0 : Math.round((startH + endH) / 2);
+    const v = new Date(baseReal.getTime());
+    v.setHours(hourMid, baseReal.getMinutes(), baseReal.getSeconds(), baseReal.getMilliseconds());
+    demoH5VirtualNow = v;
+
+    slider.value = step;
+    manualOverride = true;                          // 演示中不允许 updateClock 覆盖
+    slider.dispatchEvent(new Event("input"));
+    slider.dispatchEvent(new Event("change"));
+
+    // 真实设备联动：五音音疗 + 屏幕调光 + 场景提醒
+    h5DriveDevices();
+
+    if (step === demoH5StartIdx) {
+      demoH5Running = false;
+      demoH5Mode = false; demoH5VirtualNow = null;  // 走完一圈恢复真实时钟
+      h5StopAllDevices();                            // 停止设备联动
+      btn.classList.remove("playing");
+      btn.textContent = "一键演示 · 时辰流转";
+      clearInterval(demoH5Timer);
+      manualOverride = false; // 恢复自动跟随当前时间
+    }
+  }, 1200);
+}
+</script>
+</body>
+</html>

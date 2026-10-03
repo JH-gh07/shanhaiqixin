@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import config
-from .api import context, execution, feedback, plan, sessions, skills
+from .api import context, demo, execution, feedback, history, home, plan, sessions, skills
 from .container import build_container
 
 
@@ -23,6 +23,9 @@ def create_app() -> FastAPI:
     )
     app.state.container = build_container()
 
+    app.include_router(home.router, prefix="/api/v1")
+    app.include_router(history.router, prefix="/api/v1")
+    app.include_router(demo.router, prefix="/api/v1")
     app.include_router(context.router, prefix="/api/v1")
     app.include_router(plan.router, prefix="/api/v1")
     app.include_router(execution.router, prefix="/api/v1")

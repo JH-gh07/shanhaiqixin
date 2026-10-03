@@ -30,19 +30,35 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
 LLM_MODEL = os.getenv("OPC_LLM_MODEL", "deepseek-chat")
-LLM_TIMEOUT_SEC = float(os.getenv("OPC_LLM_TIMEOUT_SEC", "30"))
+LLM_TIMEOUT_SEC = float(os.getenv("OPC_LLM_TIMEOUT_SEC", "90"))
+
+# SiliconFlow（硅基流动）—— 兼容 SICIFLOW_* 与 SILICONFLOW_* 两种拼写
+SICIFLOW_API_KEY = os.getenv("SICIFLOW_API_KEY", "") or os.getenv("SILICONFLOW_API_KEY", "")
+_siciflow_url = os.getenv("SICIFLOW_API_URL", "") or os.getenv("SILICONFLOW_API_URL", "https://api.siliconflow.cn/v1")
+if _siciflow_url.endswith("/chat/completions"):
+    _siciflow_url = _siciflow_url[: -len("/chat/completions")]
+SICIFLOW_API_URL = _siciflow_url.rstrip("/")
+SICIFLOW_MODEL = (
+    os.getenv("SICIFLOW_MODEL", "")
+    or os.getenv("SILICONFLOW_MODEL", "")
+    or os.getenv("OPC_LLM_MODEL", "deepseek-ai/DeepSeek-V3")
+)
 
 
 def resolve_llm_provider() -> str:
-    """Return 'deepseek' | 'openai' | 'rule' based on available credentials."""
+    """Return 'siliconflow' | 'deepseek' | 'openai' | 'rule' based on credentials."""
     explicit = os.getenv("OPC_LLM_PROVIDER", "").strip().lower()
-    if explicit in {"deepseek", "openai", "rule"}:
+    if explicit in {"deepseek", "openai", "siliconflow", "siciflow", "rule"}:
         if explicit == "rule":
             return "rule"
+        if explicit in ("siliconflow", "siciflow") and SICIFLOW_API_KEY:
+            return "siliconflow"
         if explicit == "deepseek" and DEEPSEEK_API_KEY:
             return "deepseek"
         if explicit == "openai" and OPENAI_API_KEY:
             return "openai"
+    if SICIFLOW_API_KEY:
+        return "siliconflow"
     if DEEPSEEK_API_KEY:
         return "deepseek"
     if OPENAI_API_KEY:

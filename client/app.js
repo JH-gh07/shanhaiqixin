@@ -1,0 +1,643 @@
+"use strict";
+
+const API = "/api/v1";
+
+const SKILL_NAMES = {
+  skill_sound_relax_001: "五音音景",
+  skill_movement_breathing_001: "道家呼吸调息",
+  skill_aroma_relax_001: "和香空间香氛",
+  skill_food_seasonal_001: "节气食养",
+  skill_light_ambient_001: "环境调摄",
+};
+
+const SCENES = {
+  late_night_home: { goal: "relax", energy: 2, tension: 4, scene_type: "home", duration_min: 10, audio: true, display: true, diffuser: true },
+  afternoon_office: { goal: "refresh", energy: 2, tension: 3, scene_type: "office", duration_min: 8, audio: true, display: true, diffuser: false },
+  morning_hotel: { goal: "refresh", energy: 3, tension: 2, scene_type: "hotel", duration_min: 6, audio: true, display: true, diffuser: true },
+};
+
+let sessionId = null, plan = null, execId = null, pollTimer = null, currentFeedback = {}, currentExecution = null;
+
+const $ = (id) => document.getElementById(id);
+
+async function api(path, method = "GET", body = null) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body) opts.body = JSON.stringify(body);
+  const resp = await fetch(API + path, opts);
+  return resp.json();
+}
+
+// ============ Tab 切换 ============
+/**
+ * 切换标签页功能
+ * @param {string} tab - 要切换到的标签页标识符
+ */
+function switchTab(tab) {
+  // 检查是否处于沉浸式模式，如果是则退出
+  if (!$("immersive-overlay").classList.contains("hidden")) leaveImmersive();
+  // 隐藏所有视图
+  document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
+  const target = $("view-" + tab);
+  target.classList.remove("hidden");
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+  target.scrollTo(0, 0);
+  window.scrollTo(0, 0);
+  if (tab === "adjust") loadAdjustPlan();
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+
+// ============ 首页 ============
+async function loadHome() {
+  try {
+    const res = await api("/home");
+    if (!res.success) return;
+    const d = res.data;
+
+    $("t-ganzhi").textContent = `${d.time.ganzhi} · ${d.time.lunar}`;
+    $("t-date").textContent = d.time.date;
+    $("t-term").textContent = d.time.solar_term;
+    $("t-meaning").textContent = d.time.term_meaning;
+    $("t-shichen").textContent = d.time.shichen;
+
+    $("w-src").textContent = d.watch.source;
+    $("w-updated").textContent = d.watch.updated_at;
+    renderMetrics(d.watch.metrics);
+
+    $("s-summary").textContent = d.state.summary;
+    $("s-detail").textContent = d.state.detail;
+
+    $("p-updated").textContent = d.plan.updated_at;
+    $("p-advice").textContent = d.plan.advice;
+    $("p-prefer").textContent = d.plan.prefer.join(" · ");
+    $("p-avoid").textContent = d.plan.avoid.join(" · ");
+    renderSteps(d.plan.steps);
+    buildWhyDetail(d);
+    renderRecent(d.recent);
+  } catch (e) { /* 保持占位文案 */ }
+}
+
+function renderMetrics(metrics) {
+  const box = $("metrics");
+  box.innerHTML = "";
+  metrics.forEach((m) => {
+    const row = document.createElement("div");
+    row.className = "metric";
+    const val = m.unit ? `${m.value} <span class="unit">${m.unit}</span>` : m.value.toLocaleString();
+    row.innerHTML =
+      `<div class="metric-top"><span class="metric-key">${m.key}</span><span class="metric-val">${val}</span></div>` +
+      `<div class="metric-bar"><span class="center"></span><span class="marker ${m.bias}" style="left:50%"></span></div>` +
+      `<div class="metric-judge">${m.judge}</div>`;
+    box.appendChild(row);
+
+    const marker = row.querySelector(".marker");
+    requestAnimationFrame(() => { marker.style.left = barPos(m.value, m.baseline) + "%"; });
+  });
+}
+
+function barPos(value, baseline) {
+  const ratio = (value - baseline) / baseline;
+  return Math.round(Math.max(10, Math.min(90, 50 + ratio * 100)));
+}
+
+function renderSteps(steps) {
+  const box = $("p-steps");
+  box.innerHTML = "";
+  steps.forEach((s) => {
+    const div = document.createElement("div");
+    div.className = "step";
+    div.innerHTML = `<span class="step-name">${s.name}</span><span class="step-dur">${s.duration || ""}</span>`;
+    box.appendChild(div);
+  });
+}
+
+function buildWhyDetail(d) {
+  const why = `此刻为「${d.time.shichen}」，节气「${d.time.solar_term}」。系统结合「${d.state.summary}」，匹配了 ${d.plan.matched_protocols.length} 条调摄规则，因此倾向「${d.plan.prefer.join("、")}」，避免「${d.plan.avoid.join("、")}」。`;
+  $("why-detail").textContent = why;
+}
+
+$("btn-why").addEventListener("click", () => $("why-detail").classList.toggle("hidden"));
+$("btn-start").addEventListener("click", () => switchTab("adjust"));
+
+// ============ 近期变化 + 历程 ============
+function drawTrend(svgId, data, showFatigue) {
+  const svg = document.getElementById(svgId);
+  if (!svg || !data) return;
+  const w = svg.viewBox.baseVal.width, h = svg.viewBox.baseVal.height;
+  const pad = 8, padY = 10, n = data.length;
+  const x = (i) => pad + (i / (n - 1)) * (w - pad * 2);
+  const y = (v) => h - padY - v * (h - padY * 2);
+  const line = (key) => data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
+  const parts = [];
+  if (showFatigue) parts.push(`<path d="${line("fatigue")}" fill="none" stroke="#8c5a3c" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round"/>`);
+  parts.push(`<path d="${line("recovery")}" fill="none" stroke="#3d5a52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
+  parts.push(data.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(d.recovery).toFixed(1)}" r="2.6" fill="#3d5a52"/>`).join(""));
+  parts.push(data.map((d, i) => `<text x="${x(i).toFixed(1)}" y="${h - 1}" font-size="8" fill="#8a8478" text-anchor="middle">${d.label}</text>`).join(""));
+  svg.innerHTML = parts.join("");
+}
+
+function renderRecent(recent) {
+  if (!recent) return;
+  $("rs-sessions").textContent = recent.week_stats.sessions;
+  $("rs-duration").textContent = recent.week_stats.duration_min;
+  $("rs-rating").textContent = recent.week_stats.avg_rating;
+  $("frequent").textContent = "最近较常使用：" + recent.frequent.join(" · ");
+  drawTrend("trend-svg", recent.trend, false);
+}
+
+async function loadHistory() {
+  try {
+    const res = await api("/history");
+    if (!res.success) return;
+    const d = res.data;
+    drawTrend("history-trend", d.trend, true);
+    $("h-sessions").textContent = d.week_stats.sessions;
+    $("h-duration").textContent = d.week_stats.duration_min;
+    $("h-rating").textContent = d.week_stats.avg_rating;
+    renderRecords(d.records);
+  } catch (e) {}
+}
+
+function renderRecords(records) {
+  const box = $("records");
+  box.innerHTML = "";
+  records.forEach((r) => {
+    const div = document.createElement("div");
+    div.className = "record";
+    div.innerHTML =
+      `<div class="record-top"><span class="record-title">${r.title}</span><span class="record-date">${r.date_label}</span></div>` +
+      `<div class="record-skills">${r.skills.join(" · ")}</div>` +
+      `<div class="record-meta"><span>${r.duration_min} min</span><span>${"★".repeat(Math.max(1, Math.round(r.rating)))} ${r.rating}</span></div>`;
+    div.addEventListener("click", () => openDetail(r.id));
+    box.appendChild(div);
+  });
+}
+
+async function openDetail(id) {
+  const res = await api(`/history/${id}`);
+  if (!res.success) return;
+  const d = res.data;
+  const kv = (k, v) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  $("detail-body").innerHTML =
+    `<div class="detail-hero"><div class="detail-title">${d.title}</div><div class="detail-date">${d.date_label} · ${d.datetime}</div></div>` +
+    `<div class="detail-block-title">调摄前</div>` +
+    kv("心率", d.before.hr + " bpm") + kv("HRV", d.before.hrv + " ms") + kv("紧张程度", d.before.tension + " / 5") + kv("恢复状态", d.before.recovery) +
+    `<div class="down-arrow">↓</div>` +
+    `<div class="detail-block-title">本次调摄</div>` +
+    d.skills.map((s) => kv(s.name, s.duration)).join("") +
+    `<div class="down-arrow">↓</div>` +
+    `<div class="detail-block-title">调摄后</div>` +
+    kv("心率", d.after.hr + " bpm") + kv("HRV", d.after.hrv + " ms") + kv("紧张程度", d.after.tension + " / 5") +
+    `<div class="detail-block-title">你的反馈</div>` +
+    kv("舒适度", d.feedback.comfort + " / 5") + (d.feedback.aroma ? kv("香氛", d.feedback.aroma) : "");
+  $("detail-overlay").classList.remove("hidden");
+}
+
+$("btn-view-all").addEventListener("click", () => switchTab("history"));
+$("btn-back").addEventListener("click", () => $("detail-overlay").classList.add("hidden"));
+
+// ============ 调摄流程（系统自动生成方案，无需用户配置） ============
+$("rating").addEventListener("input", (e) => ($("rating-val").textContent = e.target.value));
+
+function fmtDur(sec) { return sec >= 60 ? `${Math.round(sec / 60)} 分钟` : `${sec} 秒`; }
+
+function adjustSections(show) {
+  ["scene-section", "plan-section", "exec-section", "feedback-section"].forEach((s) => {
+    const el = $(s);
+    if (el) el.classList.toggle("hidden", s !== show);
+  });
+  const planBox = $("adjust-plan");
+  if (planBox) planBox.classList.toggle("hidden", show === "feedback-section");
+}
+function setActionbar({ execute = false, feedback = false }) {
+  $("btn-execute").classList.toggle("hidden", !execute);
+  $("btn-feedback").classList.toggle("hidden", !feedback);
+}
+
+// ============ 沉浸式调摄（shanhai-qixin 移植） ============
+const ICON_PATHS = {
+  back: '<path d="M15 18l-6-6 6-6"/>', play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+  next: '<path d="M6 5l8 7-8 7zM16 5v14"/>', previous: '<path d="M18 5l-8 7 8 7zM8 5v14"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+  sound: '<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>',
+  leaf: '<path d="M5 20c0-8 6-14 14-14 0 8-6 14-14 14zM5 20c3-6 7-10 12-12"/>', chevron: '<path d="M9 18l6-6-6-6"/>',
+  breath: '<circle cx="12" cy="12" r="4"/>', spark: '<path d="M12 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>', scent: '<path d="M12 3c2 4-4 6-2 11M12 3c4 3-2 7 0 11"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>', cup: '<path d="M4 8h12v6a5 5 0 01-5 5H9a5 5 0 01-5-5zM16 9h2a3 3 0 010 6h-2"/>',
+  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+};
+function icon(name, cls) { return `<svg class="icon ${cls || ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ICON_PATHS.spark}</svg>`; }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function fmtTimer(sec) { sec = Math.max(0, Math.floor(sec)); return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`; }
+
+const RITUALS = {
+  breath: { label: "呼吸调息", en: "呼吸 · 安于此刻", title: "一呼一吸，回到自己", copy: "不用刻意深呼吸，让节奏轻一点。", icon: "breath", skill: "skill_movement_breathing_001", minutes: 3, note: "坐稳，肩颈放松。吸气与呼气自然衔接，不屏息；不舒服时随时停止。" },
+  sound: { label: "五音音景", en: "五音 · 寻一处静", title: "把喧嚣，留在山海之外", copy: "一段柔和的音景，陪你慢慢安静。", icon: "sound", skill: "skill_sound_relax_001", minutes: 5, note: "先从低音量开始，以听觉舒适为准。五音是文化入口，不作调式或临床效果判断。" },
+  movement: { label: "静坐功法", en: "静坐 · 身随心安", title: "身有所安，心有所栖", copy: "坐稳、沉肩、松开，不必用力。", icon: "activity", skill: "skill_movement_stillness_001", minutes: 3, note: "当前为坐姿放松引导，不含动作识别。避免疼痛、强行拉伸或屏息。" },
+  aroma: { label: "和香香道", en: "和香 · 一点留白", title: "一缕轻香，一点留白", copy: "让清淡的气息，陪伴一段安静。", icon: "scent", skill: "skill_aroma_relax_001", minutes: 3, note: "当前只提供视觉与设备模拟。保持通风；香味敏感时跳过。" },
+  time: { label: "顺时调摄", en: "顺时 · 随日而行", title: "顺着时光，慢慢歇一会", copy: "此刻的节奏，也可以温柔一点。", icon: "clock", skill: "skill_time_rest_001", minutes: 3, note: "按北京时间显示时辰，提供日常休息提醒。" },
+  food: { label: "节气食养", en: "食养 · 温润此刻", title: "一杯温水，照顾此刻", copy: "从日常的小事，温柔照顾自己。", icon: "cup", skill: "skill_food_seasonal_001", minutes: 2, note: "按口渴程度少量饮水。不提供草药配方或自动购买。" },
+  light: { label: "光与空间", en: "光 · 让空间柔软", title: "让空间，也慢下来", copy: "留一盏柔光，给自己一点余地。", icon: "light", skill: "skill_light_ambient_001", minutes: 1, note: "当前是灯光视觉与设备模拟。真实亮度与色温由企业设备接口执行。" },
+};
+const KIND_BY_SKILL = {
+  skill_movement_breathing_001: "breath", skill_sound_relax_001: "sound", skill_aroma_relax_001: "aroma",
+  skill_food_seasonal_001: "food", skill_light_ambient_001: "light", skill_movement_stillness_001: "movement", skill_time_rest_001: "time",
+};
+function kindForStep(step) { return KIND_BY_SKILL[step?.skill_id] || "light"; }
+
+function artwork(kind) {
+  const word = { breath: "息", sound: "音", movement: "静", aroma: "香", time: "时", food: "养", light: "光" }[kind] || "息";
+  return `<div class="breath-art"><div class="breath-halo halo-one"></div><div class="breath-halo halo-two"></div><div class="breath-halo halo-three"></div><div class="breath-core" id="breath-core"><span class="phase-word" id="breath-word">${word}</span><span class="phase-count" id="breath-count">4</span></div><span class="breath-orbit orbit-one"></span><span class="breath-orbit orbit-two"></span></div>`;
+}
+
+let immersiveKind = null, visualSeconds = 0, breathRAF = null, lastFrameTs = 0, immersiveRunning = false, immersivePaused = false;
+let curStepId = null, curStepStartTs = 0, curStepDur = 0, progressTimer = null, execSpeed = 60;
+
+function renderImmersiveScreen({ kind, step, index, count, title, subtitle, source }) {
+  const r = RITUALS[kind];
+  immersiveKind = kind;
+  const name = step?.parameters?.name || r.label;
+  return `<section class="immersive-screen ritual-${kind}">
+    <header class="ritual-topbar"><button class="ritual-icon" data-action="leave-immersive" aria-label="返回">${icon("back")}</button><div class="ritual-page-title">${r.label}<span>山海调摄</span></div><button class="ritual-icon" data-action="theme" aria-label="主题"><span class="theme-mini"></span></button></header>
+    <div class="ritual-body"><div class="ritual-intro"><div class="ritual-eyebrow">${r.en}</div><h1>${r.title}</h1><p>${r.copy}</p></div><div class="ritual-art" aria-hidden="true">${artwork(kind)}</div><div class="ritual-guidance"><span class="ritual-phase" id="ritual-phase">准备好，再开始</span><p id="ritual-instruction">${kind === "breath" ? "吸气 4 秒 · 呼气 4 秒 · 不屏息" : "舒服就好，不用追求任何效果"}</p></div><button class="ritual-guide-button" data-action="ritual-guide" aria-label="练习引导">${icon("leaf")} 练习引导 ${icon("chevron")}</button></div>
+    <footer class="ritual-player"><div class="player-track"><span class="track-symbol">${icon(r.icon)}</span><div><strong id="track-name">${esc(name)}</strong><span id="track-caption">${count > 1 ? `${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}` : "独立练习 · 正常时长"}</span></div><button class="ritual-icon" data-action="ritual-options" aria-label="设置">${icon("settings")}</button></div><div class="player-controls"><button class="ritual-icon" data-action="previous-step" aria-label="上一个">${icon("previous")}</button><button class="player-play" id="ritual-play" data-action="ritual-play" aria-label="开始疗愈">${icon("play")}</button><button class="ritual-icon" data-action="next-step" aria-label="下一个">${icon("next")}</button></div><div class="player-footer"><button class="player-text-button" data-action="ritual-mute" aria-label="声音" aria-pressed="false">${icon("sound")}<span id="ritual-sound-label">声音</span></button><span class="player-state" id="player-state">等待开始</span><button class="player-text-button" data-action="finish" aria-label="结束疗愈并反馈">结束 ${icon("check")}</button></div><div class="player-progress"><input id="ritual-seek" type="range" min="0" max="100" step="1" value="0" aria-label="进度"><div class="player-times"><span id="player-elapsed">00:00</span><span id="player-duration">00:00</span></div></div></footer>
+  </section>`;
+}
+
+function breathFrame(now) {
+  if (!breathRAF) return;
+  const delta = Math.min(0.1, (now - lastFrameTs) / 1000); lastFrameTs = now;
+  if (immersiveKind === "breath") {
+    const cycle = 8, half = cycle / 2;
+    if (immersiveRunning) visualSeconds += delta;
+    const t = visualSeconds % cycle, inhaling = t < half, progress = inhaling ? t / half : (t - half) / half;
+    const core = document.getElementById("breath-core");
+    if (core) core.style.transform = `scale(${0.84 + 0.20 * (0.5 - 0.5 * Math.cos((visualSeconds / cycle) * Math.PI * 2))})`;
+    const count = document.getElementById("breath-count");
+    if (count) count.textContent = immersiveRunning ? String(Math.max(1, Math.ceil(half * (1 - progress)))) : "·";
+    const word = document.getElementById("breath-word");
+    if (word) word.textContent = immersiveRunning ? (inhaling ? "吸" : "呼") : "息";
+    if (immersiveRunning) {
+      const phase = document.getElementById("ritual-phase");
+      if (phase) phase.textContent = inhaling ? "轻轻吸气" : "缓缓呼气";
+      const ins = document.getElementById("ritual-instruction");
+      if (ins) ins.textContent = inhaling ? "让空气自然进入，不必吸得很深" : "慢慢呼出，肩膀再放松一点";
+    }
+  }
+  breathRAF = requestAnimationFrame(breathFrame);
+}
+function startBreathLoop() { if (!breathRAF) { lastFrameTs = performance.now(); breathRAF = requestAnimationFrame(breathFrame); } }
+function stopBreathLoop() { if (breathRAF) { cancelAnimationFrame(breathRAF); breathRAF = null; } }
+
+function immersiveModel() {
+  const steps = plan?.steps || [];
+  const ex = currentExecution;
+  let elapsed = ex?.progress ? Math.round((ex.progress || 0) * steps.reduce((n, s) => n + s.duration_sec, 0)) : 0;
+  let index = 0, acc = 0;
+  for (let i = 0; i < steps.length; i++) { index = i; acc += steps[i].duration_sec; if (elapsed < acc || i === steps.length - 1) break; }
+  const step = steps[index];
+  return { kind: kindForStep(step), step, index, count: steps.length, source: "real" };
+}
+
+function renderImmersive() {
+  const m = immersiveModel();
+  if (!m.step) return;
+  $("immersive-root").innerHTML = renderImmersiveScreen({ ...m, source: "real" });
+  updateImmersiveChrome();
+  startBreathLoop();
+}
+function updateImmersiveChrome() {
+  const m = immersiveModel();
+  const r = RITUALS[m.kind];
+  const name = document.getElementById("track-name");
+  if (name) name.textContent = m.step?.parameters?.name || r.label;
+  const cap = document.getElementById("track-caption");
+  if (cap) cap.textContent = m.count > 1 ? `方案 · 第 ${m.index + 1} / ${m.count} 步` : "独立练习";
+  const play = document.getElementById("ritual-play");
+  if (play) play.innerHTML = icon(immersiveRunning ? "pause" : "play");
+  const state = document.getElementById("player-state");
+  if (state) state.textContent = !currentExecution ? "等待开始" : immersiveRunning ? "正在陪伴你" : "已暂停";
+  const elapsed = document.getElementById("player-elapsed"), duration = document.getElementById("player-duration");
+  if (duration) duration.textContent = fmtTimer(m.step?.duration_sec || 0);
+}
+
+function renderImmersivePlan(planObj, planner) {
+  $("immersive-root").innerHTML = renderImmersiveScreen({ ...immersiveModel(), source: "real" });
+  startBreathLoop();
+}
+
+async function loadAdjustPlan() {
+  try {
+    const res = await api("/plans/auto", "POST", {});
+    if (!res.success) return;
+    sessionId = res.data.session_id;
+    plan = res.data.plan;
+    currentExecution = null;
+    renderPlanPage(res.data.plan, res.data.planner, res.data.time, res.data.state);
+  } catch (e) {
+    $("adjust-plan").innerHTML = `<div class="empty"><div class="empty-icon">栖</div><p>方案生成中…</p></div>`;
+  }
+}
+
+function renderPlanPage(planObj, planner, time, state) {
+  const steps = planObj.steps || [];
+  const total = steps.reduce((n, s) => n + s.duration_sec, 0);
+  const contextLine = [time?.shichen, time?.solar_term, state?.summary].filter(Boolean).join(" · ");
+  $("adjust-plan").innerHTML =
+    `<div class="adjust-context"><span class="ctx-dot"></span>${esc(contextLine)}</div>` +
+    `<div class="breathing-orb"><span class="orb-label">待启程</span><span class="orb-time">${fmtTimer(total)}</span></div>` +
+    `<div class="plan-title">${esc(planObj.title)}</div>` +
+    `<div class="plan-summary">${esc(planObj.summary)}</div>` +
+    `<div class="plan-status">${planner === "llm" ? "LLM 编排" : "规则编排"} · ${steps.length} 个步骤 · ${fmtDur(total)}</div>` +
+    `<ol class="plan-timeline">${steps.map((s, i) => {
+      const r = RITUALS[kindForStep(s)];
+      return `<li class="timeline-item"><span class="step-circle">${String(i + 1).padStart(2, "0")}</span><div class="step-head"><h3>${esc(s.parameters?.name || r.label)}</h3><span>${fmtDur(s.duration_sec)}</span></div><div class="step-desc">${esc(s.parameters?.description || r.copy)}</div></li>`;
+    }).join("")}</ol>` +
+    `<button class="plan-primary" id="btn-plan-start">开始这段栖心</button>` +
+    `<div class="plan-safety">日常放松 · 不作健康诊断 · 任何不适都可以暂停或跳过</div>`;
+}
+
+function openImmersive() {
+  renderImmersivePlan(plan, "real");
+  $("immersive-overlay").classList.remove("hidden");
+}
+function leaveImmersive() {
+  stopBreathLoop();
+  clearInterval(progressTimer); progressTimer = null;
+  curStepStartTs = 0; curStepId = null;
+  $("im-player").pause();
+  $("immersive-overlay").classList.add("hidden");
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#btn-plan-start")) openImmersive();
+});
+function togglePlay() {
+  if (!currentExecution) { startExecution(); return; }
+  immersiveRunning = !immersiveRunning; immersivePaused = !immersiveRunning;
+  updateImmersiveChrome();
+  if (!immersiveRunning) $("im-player").pause();
+}
+function startExecution() {
+  const player = $("im-player");
+  player.muted = true; player.play().catch(() => {}); player.pause(); player.muted = false;
+  api("/executions", "POST", { plan_id: plan.id, session_id: sessionId, speed: 60 }).then((res) => {
+    if (!res.success) return alert(JSON.stringify(res.error));
+    execId = res.data.execution_id;
+    immersiveRunning = true; immersivePaused = false;
+    curStepId = plan.steps[0]?.step_id || null;
+    curStepStartTs = Date.now();
+    curStepDur = plan.steps[0]?.duration_sec || 0;
+    updateImmersiveChrome();
+    poll();
+    clearInterval(progressTimer);
+    progressTimer = setInterval(renderProgress, 100);
+  });
+}
+
+function poll() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const res = await api(`/executions/${execId}`);
+    if (!res.success) return;
+    currentExecution = res.data;
+    const running = res.data.steps.find((s) => s.status === "running");
+    if (running) {
+      if (running.step_id !== curStepId) {
+        curStepId = running.step_id;
+        curStepStartTs = Date.now();
+        curStepDur = (plan.steps.find((s) => s.step_id === running.step_id) || {}).duration_sec || 0;
+      }
+      const newKind = kindForStep(running);
+      if (newKind !== immersiveKind) renderImmersive();
+      if (running.skill_id === "skill_sound_relax_001" && running.result && running.result.file) {
+        const player = $("im-player");
+        if (player.src.indexOf(running.result.file) === -1) {
+          player.src = `/media/music/${encodeURIComponent(running.result.file)}`;
+          player.volume = (running.result.volume_pct || 40) / 100;
+          if (!immersivePaused) player.play().catch(() => {});
+        }
+      }
+    }
+    if (res.data.status === "completed") { clearInterval(pollTimer); onImmersiveDone(); }
+  }, 800);
+}
+
+function renderProgress() {
+  if (!curStepStartTs || !curStepDur) return;
+  const stepElapsed = Math.min(curStepDur, Math.max(0, ((Date.now() - curStepStartTs) / 1000) * execSpeed));
+  const pct = Math.round((stepElapsed / curStepDur) * 100);
+  const elapsed = document.getElementById("player-elapsed");
+  if (elapsed) elapsed.textContent = fmtTimer(stepElapsed);
+  const duration = document.getElementById("player-duration");
+  if (duration) duration.textContent = fmtTimer(curStepDur);
+  const seek = document.getElementById("ritual-seek");
+  if (seek) { seek.value = String(pct); seek.style.setProperty("--value", `${pct}%`); }
+}
+
+function onImmersiveDone() {
+  immersiveRunning = false;
+  stopBreathLoop();
+  clearInterval(progressTimer); progressTimer = null;
+  $("im-player").pause();
+  setTimeout(() => {
+    leaveImmersive();
+    adjustSections("feedback-section");
+    setActionbar({ feedback: true });
+    buildFeedbackForm();
+    switchTab("adjust");
+  }, 1200);
+}
+
+function showRitualGuide() {
+  const m = immersiveModel(), r = RITUALS[m.kind];
+  alert(`${r.label} · 练习引导\n\n${r.note}\n\n${m.step?.parameters?.description || r.copy}`);
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-action]");
+  if (!b) return;
+  const act = b.dataset.action;
+  if (act === "leave-immersive") leaveImmersive();
+  else if (act === "ritual-play") togglePlay();
+  else if (act === "ritual-mute") { const p = $("im-player"); if (p.muted) { p.muted = false; p.play().catch(() => {}); } else { p.muted = true; } const lbl = document.getElementById("ritual-sound-label"); if (lbl) lbl.textContent = p.muted ? "静音" : "声音"; }
+  else if (act === "finish") onImmersiveDone();
+  else if (act === "ritual-guide") showRitualGuide();
+  else if (act === "previous-step" || act === "next-step") { const m = immersiveModel(); if (m.count > 1 && !currentExecution) { const idx = (m.index + (act === "next-step" ? 1 : -1) + m.count) % m.count; plan.steps.splice(0, plan.steps.length, ...plan.steps.map((s, i) => s)); } }
+  else if (act === "theme") themePicker();
+});
+
+function buildFeedbackForm() {
+  currentFeedback = {};
+  const box = $("skill-feedback");
+  box.innerHTML = "";
+  plan.steps.forEach((s) => {
+    const row = document.createElement("div");
+    row.className = "fb-row";
+    row.innerHTML = `<span>${SKILL_NAMES[s.skill_id] || s.skill_id}</span>`;
+    [["like", "喜欢"], ["dislike", "不喜欢"], ["too_strong", "太强"], ["too_weak", "太弱"], ["skip", "跳过"]].forEach(([k, label]) => {
+      const lab = document.createElement("label");
+      lab.innerHTML = `<input type="radio" name="fb-${s.skill_id}" value="${k}"> ${label}`;
+      lab.addEventListener("change", () => { currentFeedback[s.skill_id] = k; });
+      row.appendChild(lab);
+    });
+    box.appendChild(row);
+  });
+}
+
+$("btn-feedback").addEventListener("click", async () => {
+  const skill_feedback = Object.entries(currentFeedback).map(([skill_id, result]) => ({ skill_id, result }));
+  $("btn-feedback").disabled = true;
+  const res = await api("/feedback", "POST", {
+    session_id: sessionId, plan_id: plan.id, execution_id: execId,
+    rating: +$("rating").value, completion: 1.0, skill_feedback,
+  });
+  if (res.success) { $("btn-feedback").textContent = "已记录 · 感谢体验 🎋"; alert("反馈已记录，感谢体验 🎋"); }
+});
+
+// ============ Demo 演示模式 ============
+const MODES = [
+  { key: "natural", name: "自然变化" },
+  { key: "sleep_deprived", name: "睡眠不足" },
+  { key: "sedentary", name: "久坐疲劳" },
+  { key: "stressed", name: "工作紧张" },
+  { key: "post_exercise", name: "运动后恢复" },
+];
+
+async function demoAction(path, body) {
+  const res = await api(path, "POST", body || {});
+  if (res.success) {
+    renderDemo(res.data);
+    loadHome(); // 首页联动
+  }
+  return res;
+}
+
+function renderDemo(d) {
+  $("dm-location").textContent = `${d.scene_name} · ${d.location}`;
+  $("dm-term-time").textContent = `${d.solar_term} · ${d.shichen} · ${d.virtual_time.slice(11, 16)}`;
+  $("dm-date").textContent = `${d.virtual_time.slice(0, 4)}年${d.virtual_time.slice(5, 7)}月${d.virtual_time.slice(8, 10)}日`;
+  $("dm-term").textContent = `${d.solar_term} · ${d.shichen}`;
+  $("dm-clock").textContent = d.virtual_time.slice(11, 16);
+  $("dm-running").textContent = d.devices.watch ? "模拟世界运行中" : "手表已断开";
+
+  const modeBox = $("dm-modes");
+  modeBox.innerHTML = "";
+  MODES.forEach((m) => {
+    const div = document.createElement("div");
+    div.className = "mode-option" + (m.key === d.state_mode ? " active" : "");
+    div.innerHTML = `<span class="radio"></span>${m.name}`;
+    div.addEventListener("click", () => demoAction("/demo/state-mode", { mode: m.key }));
+    modeBox.appendChild(div);
+  });
+
+  const devBox = $("dm-devices");
+  devBox.innerHTML = "";
+  Object.entries(d.devices).forEach(([key, on]) => {
+    const name = d.device_names[key] || key;
+    const row = document.createElement("div");
+    row.className = "device-row";
+    row.innerHTML = `<span>${name}</span><button class="switch ${on ? "on" : ""}"></button>`;
+    row.querySelector(".switch").addEventListener("click", () => demoAction("/demo/device", { name: key, on: !on }));
+    devBox.appendChild(row);
+  });
+
+  $("dm-temp").textContent = d.environment.temperature + " ℃";
+  $("dm-hum").textContent = d.environment.humidity + " %";
+  $("dm-lux").textContent = d.environment.brightness + " lux";
+
+  $("dm-obs").textContent = d.last_observation;
+  $("dm-state").textContent = d.last_state_update;
+  const trig = $("dm-trigger");
+  trig.textContent = d.trigger;
+  trig.className = d.trigger === "REPLAN" ? "replan" : "";
+  $("dm-replan").textContent = d.last_replan;
+
+  document.querySelectorAll(".chip-btn.scale").forEach((b) => b.classList.toggle("on", +b.dataset.scale === d.time_scale));
+}
+
+async function loadDemo() {
+  const res = await api("/demo/state");
+  if (res.success) renderDemo(res.data);
+}
+
+$("btn-demo-entry").addEventListener("click", () => { $("demo-overlay").classList.remove("hidden"); loadDemo(); });
+$("btn-demo-back").addEventListener("click", () => $("demo-overlay").classList.add("hidden"));
+
+document.querySelectorAll("[data-demo-scene]").forEach((b) => b.addEventListener("click", () => demoAction("/demo/scene", { key: b.dataset.demoScene })));
+document.querySelectorAll("[data-advance]").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.advance === "custom") {
+    const h = prompt("推进几小时？", "1");
+    if (h) demoAction("/demo/time/advance", { hours: +h });
+  } else {
+    demoAction("/demo/time/advance", { hours: +b.dataset.advance });
+  }
+}));
+document.querySelectorAll("[data-scale]").forEach((b) => b.addEventListener("click", () => demoAction("/demo/time/scale", { scale: +b.dataset.scale })));
+document.querySelectorAll("[data-event]").forEach((b) => b.addEventListener("click", () => demoAction("/demo/event", { event: b.dataset.event })));
+$("btn-reevaluate").addEventListener("click", () => demoAction("/demo/reevaluate", {}));
+$("btn-reset").addEventListener("click", () => demoAction("/demo/reset", {}));
+
+// ============ 主题 / 背景颜色 ============
+const THEMES = {
+  mist: { label: "晨雾青", hint: "清新、松弛", colors: ["#e8ede2", "#f6f1e6"], accent: "#3d5a52", button: ["#c7d6cb", "#b0c4b9"] },
+  sea: { label: "海盐蓝", hint: "澄澈、宁静", colors: ["#e2e9ee", "#efeaf0"], accent: "#4a6070", button: ["#c3d3de", "#cbc6e0"] },
+  peach: { label: "桃雾粉", hint: "温柔、轻盈", colors: ["#f0e3de", "#f0e7ed"], accent: "#8a5f66", button: ["#e6c9c0", "#dcc6dd"] },
+  apricot: { label: "奶杏光", hint: "温暖、舒适", colors: ["#f2e6d2", "#eaeadd"], accent: "#7d6642", button: ["#e3cfae", "#d6c9ad"] },
+  lilac: { label: "丁香紫", hint: "柔和、安定", colors: ["#e8e1f0", "#e7eaef"], accent: "#6c6188", button: ["#d0c3e0", "#c2c7dc"] },
+};
+let currentTheme = "mist", customColors = ["#d6ece5", "#f2eddf"];
+
+function applyTheme(name, colors) {
+  const theme = THEMES[name] || THEMES.mist;
+  const isCustom = name === "custom" && colors && colors.every((c) => /^#[0-9a-f]{6}$/i.test(c));
+  const c = isCustom ? colors : theme.colors;
+  const accent = isCustom ? "#426e65" : theme.accent;
+  const button = isCustom ? ["#b9dfcc", "#9ec8c0"] : theme.button;
+  const overlay = document.getElementById("immersive-overlay");
+  if (!overlay) return;
+  overlay.style.setProperty("--gradient-start", c[0]);
+  overlay.style.setProperty("--gradient-end", c[1]);
+  overlay.style.setProperty("--accent", accent);
+  overlay.style.setProperty("--button-start", button[0]);
+  overlay.style.setProperty("--button-end", button[1]);
+  overlay.style.background = `linear-gradient(165deg, ${c[0]}, ${c[1]})`;
+  currentTheme = name;
+  if (isCustom) customColors = colors;
+}
+
+function themePicker() {
+  let modal = document.getElementById("theme-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "theme-modal";
+    modal.className = "theme-modal";
+    document.body.appendChild(modal);
+  }
+  const selected = currentTheme;
+  const current = customColors;
+  modal.innerHTML =
+    `<div class="theme-modal-panel">` +
+    `<div class="tm-head"><div><div class="tm-brand">山海栖心 · 为自己留白</div><h2>换一种心情</h2><p>选一片喜欢的天空，让此刻更像自己。</p></div><button class="tm-close" data-theme-close>×</button></div>` +
+    `<div class="theme-grid">${Object.entries(THEMES).map(([id, t]) => `<button class="theme-option ${selected === id ? "selected" : ""}" data-theme="${id}"><span class="theme-swatch" style="background:linear-gradient(135deg,${t.colors.join(",")})">${selected === id ? "✓" : ""}</span><strong>${t.label}</strong><small>${t.hint}</small></button>`).join("")}</div>` +
+    `<div class="theme-custom"><div class="tm-row"><span>自定义渐变</span><span class="tm-weak">即时预览 · 自动保存</span></div><div class="color-fields"><label>起始颜色<input type="color" id="theme-start" value="${current[0]}"></label><label>结束颜色<input type="color" id="theme-end" value="${current[1]}"></label></div></div>` +
+    `<p class="tm-note">已自动保存到本机 · 不影响进行中的栖心</p>` +
+    `<div class="tm-actions"><button class="tm-reset" data-theme-reset>恢复默认</button><button class="tm-done" data-theme-done>完成</button></div>` +
+    `</div>`;
+  modal.classList.remove("hidden");
+
+  modal.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => {
+    applyTheme(b.dataset.theme, customColors);
+    themePicker();
+  }));
+  modal.querySelectorAll("[data-theme-close], [data-theme-done]").forEach((b) => b.addEventListener("click", () => modal.classList.add("hidden")));
+  modal.querySelector("[data-theme-reset]").addEventListener("click", () => { customColors = ["#d6ece5", "#f2eddf"]; applyTheme("mist"); themePicker(); });
+  ["theme-start", "theme-end"].forEach((id) => modal.querySelector("#" + id).addEventListener("input", (e) => {
+    customColors[0] = modal.querySelector("#theme-start").value;
+    customColors[1] = modal.querySelector("#theme-end").value;
+    applyTheme("custom", customColors);
+  }));
+}
+
+// ============ 初始化 ============
+loadHome();
+loadHistory();

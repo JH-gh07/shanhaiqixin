@@ -77,10 +77,30 @@ class ProtocolEngine:
                 result.avoid.extend(effects.get("avoid", []))
                 constraints = effects.get("constraints", {})
                 if isinstance(constraints, dict):
-                    result.constraints.update(constraints)
+                    self._merge_constraints(result.constraints, constraints)
         result.prefer = self._dedup(result.prefer)
         result.avoid = self._dedup(result.avoid)
         return result
+
+    @staticmethod
+    def _merge_constraints(target: dict, incoming: dict) -> None:
+        """合并协议约束：上限取最严（min）、下限取最严（max）、布尔取更严（and）。
+
+        多条规则命中同一约束时，应取「更安全」的一侧，而不是按遍历顺序后写覆盖。
+        """
+        for key, value in incoming.items():
+            if key not in target:
+                target[key] = value
+                continue
+            prev = target[key]
+            if key.startswith("max_") and isinstance(prev, (int, float)) and isinstance(value, (int, float)):
+                target[key] = min(prev, value)
+            elif key.startswith("min_") and isinstance(prev, (int, float)) and isinstance(value, (int, float)):
+                target[key] = max(prev, value)
+            elif isinstance(prev, bool) and isinstance(value, bool):
+                target[key] = bool(prev) and bool(value)
+            else:
+                target[key] = value
 
     def _matches(self, proto: dict, ctx: dict) -> bool:
         cond = proto.get("condition")

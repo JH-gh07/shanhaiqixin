@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shanhai-qixin.local/contracts/knowledge-source.schema.json",
+  "title": "Knowledge source manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "raw_root", "sources"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "raw_root": {"type": "string", "minLength": 1},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/source"}
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id", "work_id", "title", "filename", "media_type",
+        "sha256", "bytes", "language", "source_type", "evidence_role",
+        "pilot", "extraction_status", "completeness", "rights", "restore",
+        "domains", "safety_tags", "relations"
+      ],
+      "properties": {
+        "source_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]+$"},
+        "work_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]+$"},
+        "title": {"type": "string", "minLength": 1},
+        "filename": {"type": "string", "minLength": 1},
+        "media_type": {"enum": ["application/pdf", "application/epub+zip"]},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "bytes": {"type": "integer", "minimum": 1},
+        "page_count": {"type": "integer", "minimum": 1},
+        "language": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "source_type": {
+          "enum": ["historical_primary", "critical_review", "reporting_guideline", "landing_page"]
+        },
+        "evidence_role": {
+          "enum": ["cultural_source", "evidence_boundary", "methodology", "not_a_source"]
+        },
+        "pilot": {"type": "boolean"},
+        "extraction_status": {
+          "enum": ["ready_text", "needs_ocr", "landing_page_only"]
+        },
+        "completeness": {
+          "enum": ["complete", "partial", "mixed_collection", "landing_page_only"]
+        },
+        "rights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "license", "source_page"],
+          "properties": {
+            "status": {"enum": ["open", "restricted_local", "unknown"]},
+            "license": {"type": ["string", "null"]},
+            "source_page": {"type": ["string", "null"], "format": "iri"}
+          }
+        },
+        "restore": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "download_url"],
+          "properties": {
+            "mode": {"enum": ["download_verify", "manual_required"]},
+            "download_url": {"type": ["string", "null"], "format": "iri"}
+          }
+        },
+        "domains": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "safety_tags": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "target"],
+            "properties": {
+              "type": {"enum": ["alternate_edition", "partial_of", "contains_work", "digital_transcription_of"]},
+              "target": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    }
+  }
+}

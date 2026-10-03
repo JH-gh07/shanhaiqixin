@@ -37,3 +37,5 @@ Plan 与 Execution 严格分离，各用各的状态枚举。
 | plan.schema.json | Agent 输出的方案 |
 | execution.schema.json | 执行过程与步骤 |
 | feedback.schema.json | 用户反馈 |
+| knowledge-source.schema.json | 离线知识原件清单、恢复与安全元数据（不属于客户端运行时契约） |
+| knowledge-object.schema.json | 可回溯到 Child Chunk 且必须经过审核的原则、食材、节气、食谱与安全对象 |
