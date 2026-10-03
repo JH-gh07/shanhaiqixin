@@ -60,3 +60,6 @@ class MemoryStore:
                 self.skill_scores[item.skill_id] = min(1.0, current + 0.1)
             elif item.result in ("dislike", "too_strong", "too_weak"):
                 self.skill_scores[item.skill_id] = max(0.0, current - 0.1)
+
+    def get_feedback(self, feedback_id: str) -> Optional[Feedback]:
+        return next((item for item in self.feedback if item.id == feedback_id), None)

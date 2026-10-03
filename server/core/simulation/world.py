@@ -32,11 +32,11 @@ SCENES: dict[str, dict] = {
 }
 
 STATE_MODES: dict[str, dict] = {
-    "natural": {"name": "自然变化", "hr": 72, "hrv": 42, "sleep": 7.2, "steps": 8000, "activity": "moderate"},
-    "sleep_deprived": {"name": "睡眠不足", "hr": 76, "hrv": 34, "sleep": 5.8, "steps": 6000, "activity": "low"},
-    "sedentary": {"name": "久坐疲劳", "hr": 74, "hrv": 38, "sleep": 7.0, "steps": 4200, "activity": "low"},
-    "stressed": {"name": "工作紧张", "hr": 82, "hrv": 31, "sleep": 6.5, "steps": 5200, "activity": "moderate"},
-    "post_exercise": {"name": "运动后恢复", "hr": 88, "hrv": 29, "sleep": 7.5, "steps": 14000, "activity": "high"},
+    "natural": {"name": "自然变化", "hr": 72, "hrv": 42, "pulse_amplitude": 0.58, "sleep": 7.2, "steps": 8000, "activity": "moderate"},
+    "sleep_deprived": {"name": "睡眠不足", "hr": 76, "hrv": 34, "pulse_amplitude": 0.48, "sleep": 5.8, "steps": 6000, "activity": "low"},
+    "sedentary": {"name": "久坐疲劳", "hr": 74, "hrv": 38, "pulse_amplitude": 0.43, "sleep": 7.0, "steps": 4200, "activity": "low"},
+    "stressed": {"name": "工作紧张", "hr": 82, "hrv": 31, "pulse_amplitude": 0.72, "sleep": 6.5, "steps": 5200, "activity": "moderate"},
+    "post_exercise": {"name": "运动后恢复", "hr": 88, "hrv": 29, "pulse_amplitude": 0.85, "sleep": 7.5, "steps": 14000, "activity": "high"},
 }
 
 DEVICE_NAMES = {
@@ -79,6 +79,8 @@ class SimWorld:
         hrv = base["hrv"] + (2 if hour >= 22 else 0)
         return {
             "heart_rate": hr,
+            "pulse_rate": hr,
+            "pulse_amplitude": base["pulse_amplitude"],
             "hrv": hrv,
             "sleep_hours": base["sleep"],
             "steps": steps,
@@ -172,6 +174,10 @@ class SimWorld:
 
         obs = self._make_observation()
         obs["heart_rate"] = max(50, obs["heart_rate"] + random.randint(-3, 3))
+        obs["pulse_rate"] = obs["heart_rate"]
+        obs["pulse_amplitude"] = round(
+            max(0.2, min(1.0, obs["pulse_amplitude"] + random.uniform(-0.04, 0.04))), 2
+        )
         obs["hrv"] = max(20, obs["hrv"] + random.randint(-3, 3))
         obs["steps"] = max(0, obs["steps"] + random.randint(0, 400))
         self.observation = obs
@@ -196,6 +202,14 @@ class SimWorld:
             "location": SCENES[self.scene_key]["location"],
             "state_mode": self.state_mode,
             "state_mode_name": STATE_MODES[self.state_mode]["name"],
+            "state_modes": {
+                key: {
+                    "name": value["name"],
+                    "pulse_rate": value["hr"],
+                    "pulse_amplitude": value["pulse_amplitude"],
+                }
+                for key, value in STATE_MODES.items()
+            },
             "time_scale": self.time_scale,
             "devices": self.devices,
             "device_names": DEVICE_NAMES,

@@ -59,7 +59,7 @@
       </div>
       <div class="steps" id="p-steps"></div>
       <button class="start-btn" id="btn-start">开始调摄</button>
-      <button class="why" id="btn-why">为什么这样建议 <span class="chev">›</span></button>
+      <button class="why" id="btn-why" aria-expanded="false" aria-controls="why-detail">查看依据 <span class="chev">⌄</span></button>
       <div class="why-detail hidden" id="why-detail"></div>
     </section>
 
@@ -163,6 +163,7 @@
           <div class="world-user">User A</div>
           <div class="world-loc" id="dm-location">居家 · 卧室</div>
           <div class="world-time" id="dm-term-time">秋分 · 子时 · 00:00</div>
+          <div class="world-pulse" id="dm-pulse">模拟脉搏 — 次/min · 波幅 —</div>
           <div class="world-status"><span class="dot"></span><span id="dm-running">模拟世界运行中</span></div>
         </div>
       </section>

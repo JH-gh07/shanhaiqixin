@@ -28,7 +28,8 @@ def submit_feedback(feedback: Feedback, request: Request):
         session = container.store.get_session(feedback.session_id)
         if session is not None:
             session.feedback_id = feedback.id
-            session.status = "completed"
+            if session.status != "ended_early":
+                session.status = "completed"
             session.completed_at = _now_iso()
             container.store.update_session(session)
 

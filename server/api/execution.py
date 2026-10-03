@@ -13,7 +13,7 @@ router = APIRouter(tags=["execution"])
 class ExecutionCreateRequest(BaseModel):
     plan_id: str
     session_id: str = ""
-    speed: float = Field(15.0, ge=1.0, le=600.0)
+    speed: float = Field(1.0, ge=1.0, le=600.0)
 
 
 class ExecutionActionRequest(BaseModel):
@@ -28,7 +28,7 @@ async def create_execution(req: ExecutionCreateRequest, request: Request):
         return err("PLAN_NOT_FOUND", f"plan {req.plan_id} not found")
     context = container.store.get_context(plan.context_id)
 
-    execution = container.execution_manager.create(plan, req.session_id)
+    execution = container.execution_manager.create(plan, req.session_id, req.speed)
     container.execution_manager.start(execution.id, plan, context, req.speed)
 
     if req.session_id:
@@ -38,7 +38,7 @@ async def create_execution(req: ExecutionCreateRequest, request: Request):
             session.status = "executing"
             container.store.update_session(session)
 
-    return ok({"execution_id": execution.id, "status": "running"})
+    return ok(execution.model_dump())
 
 
 @router.get("/executions/{execution_id}")
@@ -47,6 +47,12 @@ def get_execution(execution_id: str, request: Request):
     execution = container.execution_manager.get(execution_id)
     if execution is None:
         return err("EXECUTION_NOT_FOUND", f"execution {execution_id} not found")
+    if execution.session_id and execution.status in ("completed", "cancelled"):
+        session = container.store.get_session(execution.session_id)
+        if session is not None and not session.feedback_id:
+            session.status = "awaiting_feedback" if execution.status == "completed" else "ended_early"
+            session.completed_at = execution.completed_at or ""
+            container.store.update_session(session)
     return ok(execution.model_dump())
 
 
@@ -57,6 +63,18 @@ def control_execution(execution_id: str, req: ExecutionActionRequest, request: R
     if execution is None:
         return err("EXECUTION_NOT_FOUND", f"execution {execution_id} not found")
     if req.action == "stop":
-        container.execution_manager.stop(execution_id)
-        return ok({"execution_id": execution_id, "status": "cancelled"})
-    return err("ACTION_NOT_SUPPORTED", f"action {req.action} not supported in v1")
+        execution = container.execution_manager.stop(execution_id)
+    elif req.action == "pause":
+        execution = container.execution_manager.pause(execution_id)
+    elif req.action == "resume":
+        execution = container.execution_manager.resume(execution_id)
+    else:
+        return err("ACTION_NOT_SUPPORTED", f"action {req.action} not supported")
+
+    if execution and execution.session_id and execution.status == "cancelled":
+        session = container.store.get_session(execution.session_id)
+        if session is not None:
+            session.status = "ended_early"
+            session.completed_at = execution.completed_at or ""
+            container.store.update_session(session)
+    return ok(execution.model_dump())

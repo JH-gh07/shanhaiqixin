@@ -42,7 +42,8 @@ function switchTab(tab) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
   target.scrollTo(0, 0);
   window.scrollTo(0, 0);
-  if (tab === "adjust") loadAdjustPlan();
+  if (tab === "adjust" && !plan) loadAdjustPlan();
+  if (tab === "history") loadHistory();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
 
@@ -111,11 +112,29 @@ function renderSteps(steps) {
 }
 
 function buildWhyDetail(d) {
-  const why = `此刻为「${d.time.shichen}」，节气「${d.time.solar_term}」。系统结合「${d.state.summary}」，匹配了 ${d.plan.matched_protocols.length} 条调摄规则，因此倾向「${d.plan.prefer.join("、")}」，避免「${d.plan.avoid.join("、")}」。`;
-  $("why-detail").textContent = why;
+  const evidence = d.plan.evidence || { basis: [], sources: [], logic: "" };
+  const basis = evidence.basis.map((item) =>
+    `<div class="basis-row"><span>${esc(item.label)}</span><strong>${esc(item.value)}</strong></div>`
+  ).join("");
+  const sources = evidence.sources.length ? evidence.sources.map((source) =>
+    `<article class="source-item"><div class="source-role">${esc(source.role)}</div><h4>${esc(source.title)}</h4><div class="source-locator">${esc(source.locator)} · ${esc(source.source_id)}</div><blockquote>${esc(source.quote)}</blockquote></article>`
+  ).join("") : `<p class="evidence-empty">本地文献索引当前不可用；本次仅显示已命中的规则，不生成不可定位的引用。</p>`;
+  $("why-detail").innerHTML =
+    `<section class="evidence-section"><h3>当前依据</h3>${basis}</section>` +
+    `<section class="evidence-section"><h3>文献来源</h3>${sources}</section>` +
+    `<section class="evidence-section"><h3>建议逻辑</h3><p class="logic-copy">${esc(evidence.logic)}</p><p class="evidence-note">${esc(evidence.note || "")}</p></section>`;
+  $("why-detail").classList.add("hidden");
+  $("btn-why").setAttribute("aria-expanded", "false");
+  $("btn-why").innerHTML = `查看依据 <span class="chev">⌄</span>`;
 }
 
-$("btn-why").addEventListener("click", () => $("why-detail").classList.toggle("hidden"));
+$("btn-why").addEventListener("click", () => {
+  const detail = $("why-detail");
+  const opening = detail.classList.contains("hidden");
+  detail.classList.toggle("hidden", !opening);
+  $("btn-why").setAttribute("aria-expanded", String(opening));
+  $("btn-why").innerHTML = `${opening ? "收起依据" : "查看依据"} <span class="chev">${opening ? "⌃" : "⌄"}</span>`;
+});
 $("btn-start").addEventListener("click", () => switchTab("adjust"));
 
 // ============ 近期变化 + 历程 ============
@@ -126,11 +145,19 @@ function drawTrend(svgId, data, showFatigue) {
   const pad = 8, padY = 10, n = data.length;
   const x = (i) => pad + (i / (n - 1)) * (w - pad * 2);
   const y = (v) => h - padY - v * (h - padY * 2);
-  const line = (key) => data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
+  const line = (key) => {
+    let drawing = false;
+    return data.map((d, i) => {
+      if (d[key] == null) { drawing = false; return ""; }
+      const command = drawing ? "L" : "M";
+      drawing = true;
+      return `${command}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`;
+    }).join(" ");
+  };
   const parts = [];
   if (showFatigue) parts.push(`<path d="${line("fatigue")}" fill="none" stroke="#8c5a3c" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round"/>`);
   parts.push(`<path d="${line("recovery")}" fill="none" stroke="#3d5a52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
-  parts.push(data.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(d.recovery).toFixed(1)}" r="2.6" fill="#3d5a52"/>`).join(""));
+  parts.push(data.map((d, i) => d.recovery == null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(d.recovery).toFixed(1)}" r="2.6" fill="#3d5a52"/>`).join(""));
   parts.push(data.map((d, i) => `<text x="${x(i).toFixed(1)}" y="${h - 1}" font-size="8" fill="#8a8478" text-anchor="middle">${d.label}</text>`).join(""));
   svg.innerHTML = parts.join("");
 }
@@ -139,8 +166,8 @@ function renderRecent(recent) {
   if (!recent) return;
   $("rs-sessions").textContent = recent.week_stats.sessions;
   $("rs-duration").textContent = recent.week_stats.duration_min;
-  $("rs-rating").textContent = recent.week_stats.avg_rating;
-  $("frequent").textContent = "最近较常使用：" + recent.frequent.join(" · ");
+  $("rs-rating").textContent = recent.week_stats.avg_rating ?? "—";
+  $("frequent").textContent = recent.frequent.length ? "最近较常使用：" + recent.frequent.join(" · ") : "完成一次调摄后，这里会显示你的常用方式。";
   drawTrend("trend-svg", recent.trend, false);
 }
 
@@ -152,7 +179,7 @@ async function loadHistory() {
     drawTrend("history-trend", d.trend, true);
     $("h-sessions").textContent = d.week_stats.sessions;
     $("h-duration").textContent = d.week_stats.duration_min;
-    $("h-rating").textContent = d.week_stats.avg_rating;
+    $("h-rating").textContent = d.week_stats.avg_rating ?? "—";
     renderRecords(d.records);
   } catch (e) {}
 }
@@ -160,13 +187,17 @@ async function loadHistory() {
 function renderRecords(records) {
   const box = $("records");
   box.innerHTML = "";
+  if (!records.length) {
+    box.innerHTML = `<div class="records-empty">还没有真实调摄记录<br><small>开始一次调摄后，完成、中途结束和反馈都会记录在这里。</small></div>`;
+    return;
+  }
   records.forEach((r) => {
     const div = document.createElement("div");
     div.className = "record";
     div.innerHTML =
       `<div class="record-top"><span class="record-title">${r.title}</span><span class="record-date">${r.date_label}</span></div>` +
       `<div class="record-skills">${r.skills.join(" · ")}</div>` +
-      `<div class="record-meta"><span>${r.duration_min} min</span><span>${"★".repeat(Math.max(1, Math.round(r.rating)))} ${r.rating}</span></div>`;
+      `<div class="record-meta"><span class="record-status ${r.status}">${esc(r.status_label)}</span><span>${r.duration_min} min</span><span>${r.rating == null ? "未反馈" : `${"★".repeat(r.rating)} ${r.rating}`}</span></div>`;
     div.addEventListener("click", () => openDetail(r.id));
     box.appendChild(div);
   });
@@ -177,18 +208,18 @@ async function openDetail(id) {
   if (!res.success) return;
   const d = res.data;
   const kv = (k, v) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const feedback = d.feedback
+    ? kv("总体评分", `${d.feedback.rating} / 5`) + kv("完成比例", `${Math.round(d.feedback.completion * 100)}%`)
+    : kv("反馈", "尚未提交");
   $("detail-body").innerHTML =
-    `<div class="detail-hero"><div class="detail-title">${d.title}</div><div class="detail-date">${d.date_label} · ${d.datetime}</div></div>` +
-    `<div class="detail-block-title">调摄前</div>` +
-    kv("心率", d.before.hr + " bpm") + kv("HRV", d.before.hrv + " ms") + kv("紧张程度", d.before.tension + " / 5") + kv("恢复状态", d.before.recovery) +
-    `<div class="down-arrow">↓</div>` +
+    `<div class="detail-hero"><div class="detail-title">${esc(d.title)}</div><div class="detail-date">${esc(d.date_label)} · ${esc(d.datetime)}</div><div class="detail-status ${d.status}">${esc(d.status_label)}</div></div>` +
+    `<div class="detail-block-title">本次依据</div>` +
+    kv("目标", esc(d.context.goal || "—")) + kv("场景", esc(d.context.scene || "—")) + kv("精力", d.context.energy == null ? "—" : `${d.context.energy} / 5`) + kv("紧张", d.context.tension == null ? "—" : `${d.context.tension} / 5`) +
     `<div class="detail-block-title">本次调摄</div>` +
     d.skills.map((s) => kv(s.name, s.duration)).join("") +
-    `<div class="down-arrow">↓</div>` +
-    `<div class="detail-block-title">调摄后</div>` +
-    kv("心率", d.after.hr + " bpm") + kv("HRV", d.after.hrv + " ms") + kv("紧张程度", d.after.tension + " / 5") +
+    kv("实际用时", `${d.duration_min} min`) + kv("完成进度", `${Math.round(d.execution.progress * 100)}%`) +
     `<div class="detail-block-title">你的反馈</div>` +
-    kv("舒适度", d.feedback.comfort + " / 5") + (d.feedback.aroma ? kv("香氛", d.feedback.aroma) : "");
+    feedback;
   $("detail-overlay").classList.remove("hidden");
 }
 
@@ -250,16 +281,25 @@ function artwork(kind) {
 }
 
 let immersiveKind = null, visualSeconds = 0, breathRAF = null, lastFrameTs = 0, immersiveRunning = false, immersivePaused = false;
-let curStepId = null, curStepStartTs = 0, curStepDur = 0, progressTimer = null, execSpeed = 60;
+let curStepId = null, progressTimer = null, execSpeed = 1, executionSyncedAt = 0;
+
+function breathTiming(step) {
+  const cycle = Math.max(4, +(step?.parameters?.breath_cycle_sec || 8));
+  const inhale = Math.max(1, +(step?.parameters?.inhale_sec || cycle / 2));
+  const exhale = Math.max(1, +(step?.parameters?.exhale_sec || cycle - inhale));
+  return { cycle: inhale + exhale, inhale, exhale };
+}
 
 function renderImmersiveScreen({ kind, step, index, count, title, subtitle, source }) {
   const r = RITUALS[kind];
   immersiveKind = kind;
   const name = step?.parameters?.name || r.label;
+  const timing = breathTiming(step);
+  const speedLabel = execSpeed > 1 ? `演示加速 · ${execSpeed}×` : "正常时长";
   return `<section class="immersive-screen ritual-${kind}">
     <header class="ritual-topbar"><button class="ritual-icon" data-action="leave-immersive" aria-label="返回">${icon("back")}</button><div class="ritual-page-title">${r.label}<span>山海调摄</span></div><button class="ritual-icon" data-action="theme" aria-label="主题"><span class="theme-mini"></span></button></header>
-    <div class="ritual-body"><div class="ritual-intro"><div class="ritual-eyebrow">${r.en}</div><h1>${r.title}</h1><p>${r.copy}</p></div><div class="ritual-art" aria-hidden="true">${artwork(kind)}</div><div class="ritual-guidance"><span class="ritual-phase" id="ritual-phase">准备好，再开始</span><p id="ritual-instruction">${kind === "breath" ? "吸气 4 秒 · 呼气 4 秒 · 不屏息" : "舒服就好，不用追求任何效果"}</p></div><button class="ritual-guide-button" data-action="ritual-guide" aria-label="练习引导">${icon("leaf")} 练习引导 ${icon("chevron")}</button></div>
-    <footer class="ritual-player"><div class="player-track"><span class="track-symbol">${icon(r.icon)}</span><div><strong id="track-name">${esc(name)}</strong><span id="track-caption">${count > 1 ? `${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}` : "独立练习 · 正常时长"}</span></div><button class="ritual-icon" data-action="ritual-options" aria-label="设置">${icon("settings")}</button></div><div class="player-controls"><button class="ritual-icon" data-action="previous-step" aria-label="上一个">${icon("previous")}</button><button class="player-play" id="ritual-play" data-action="ritual-play" aria-label="开始疗愈">${icon("play")}</button><button class="ritual-icon" data-action="next-step" aria-label="下一个">${icon("next")}</button></div><div class="player-footer"><button class="player-text-button" data-action="ritual-mute" aria-label="声音" aria-pressed="false">${icon("sound")}<span id="ritual-sound-label">声音</span></button><span class="player-state" id="player-state">等待开始</span><button class="player-text-button" data-action="finish" aria-label="结束疗愈并反馈">结束 ${icon("check")}</button></div><div class="player-progress"><input id="ritual-seek" type="range" min="0" max="100" step="1" value="0" aria-label="进度"><div class="player-times"><span id="player-elapsed">00:00</span><span id="player-duration">00:00</span></div></div></footer>
+    <div class="ritual-body"><div class="ritual-intro"><div class="ritual-eyebrow">${r.en}</div><h1>${r.title}</h1><p>${r.copy}</p></div><div class="ritual-art" aria-hidden="true">${artwork(kind)}</div><div class="ritual-guidance"><span class="ritual-phase" id="ritual-phase">准备好，再开始</span><p id="ritual-instruction">${kind === "breath" ? `吸气 ${timing.inhale} 秒 · 呼气 ${timing.exhale} 秒 · 不屏息` : "舒服就好，不用追求任何效果"}</p></div><button class="ritual-guide-button" data-action="ritual-guide" aria-label="练习引导">${icon("leaf")} 练习引导 ${icon("chevron")}</button></div>
+    <footer class="ritual-player"><div class="player-track"><span class="track-symbol">${icon(r.icon)}</span><div><strong id="track-name">${esc(name)}</strong><span id="track-caption">${count > 1 ? `${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")} · ${speedLabel}` : `独立练习 · ${speedLabel}`}</span></div><button class="ritual-icon" data-action="ritual-options" aria-label="设置">${icon("settings")}</button></div><div class="player-controls"><button class="ritual-icon" data-action="previous-step" aria-label="上一个">${icon("previous")}</button><button class="player-play" id="ritual-play" data-action="ritual-play" aria-label="开始疗愈">${icon("play")}</button><button class="ritual-icon" data-action="next-step" aria-label="下一个">${icon("next")}</button></div><div class="player-footer"><button class="player-text-button" data-action="ritual-mute" aria-label="声音" aria-pressed="false">${icon("sound")}<span id="ritual-sound-label">声音</span></button><span class="player-state" id="player-state">等待开始</span><button class="player-text-button" data-action="finish" aria-label="结束疗愈并反馈">结束 ${icon("check")}</button></div><div class="player-progress"><div class="progress-label"><span>当前步骤</span><span id="player-percent">0%</span></div><input id="ritual-seek" type="range" min="0" max="100" step="1" value="0" aria-label="当前步骤进度" disabled><div class="player-times"><span id="player-elapsed">00:00</span><span id="player-duration">${fmtTimer(step?.duration_sec || 0)}</span></div></div></footer>
   </section>`;
 }
 
@@ -267,13 +307,16 @@ function breathFrame(now) {
   if (!breathRAF) return;
   const delta = Math.min(0.1, (now - lastFrameTs) / 1000); lastFrameTs = now;
   if (immersiveKind === "breath") {
-    const cycle = 8, half = cycle / 2;
+    const timing = breathTiming(immersiveModel().step);
+    const cycle = timing.cycle;
     if (immersiveRunning) visualSeconds += delta;
-    const t = visualSeconds % cycle, inhaling = t < half, progress = inhaling ? t / half : (t - half) / half;
+    const t = visualSeconds % cycle, inhaling = t < timing.inhale;
+    const phaseDuration = inhaling ? timing.inhale : timing.exhale;
+    const progress = inhaling ? t / timing.inhale : (t - timing.inhale) / timing.exhale;
     const core = document.getElementById("breath-core");
     if (core) core.style.transform = `scale(${0.84 + 0.20 * (0.5 - 0.5 * Math.cos((visualSeconds / cycle) * Math.PI * 2))})`;
     const count = document.getElementById("breath-count");
-    if (count) count.textContent = immersiveRunning ? String(Math.max(1, Math.ceil(half * (1 - progress)))) : "·";
+    if (count) count.textContent = immersiveRunning ? String(Math.max(1, Math.ceil(phaseDuration * (1 - progress)))) : "·";
     const word = document.getElementById("breath-word");
     if (word) word.textContent = immersiveRunning ? (inhaling ? "吸" : "呼") : "息";
     if (immersiveRunning) {
@@ -311,11 +354,12 @@ function updateImmersiveChrome() {
   const name = document.getElementById("track-name");
   if (name) name.textContent = m.step?.parameters?.name || r.label;
   const cap = document.getElementById("track-caption");
-  if (cap) cap.textContent = m.count > 1 ? `方案 · 第 ${m.index + 1} / ${m.count} 步` : "独立练习";
+  const speedLabel = execSpeed > 1 ? `演示加速 · ${execSpeed}×` : "正常时长";
+  if (cap) cap.textContent = m.count > 1 ? `方案 · 第 ${m.index + 1} / ${m.count} 步 · ${speedLabel}` : `独立练习 · ${speedLabel}`;
   const play = document.getElementById("ritual-play");
   if (play) play.innerHTML = icon(immersiveRunning ? "pause" : "play");
   const state = document.getElementById("player-state");
-  if (state) state.textContent = !currentExecution ? "等待开始" : immersiveRunning ? "正在陪伴你" : "已暂停";
+  if (state) state.textContent = !currentExecution ? "等待开始" : immersiveRunning ? (execSpeed > 1 ? `演示 ${execSpeed}×` : "正在陪伴你") : "已暂停";
   const elapsed = document.getElementById("player-elapsed"), duration = document.getElementById("player-duration");
   if (duration) duration.textContent = fmtTimer(m.step?.duration_sec || 0);
 }
@@ -331,6 +375,7 @@ async function loadAdjustPlan() {
     if (!res.success) return;
     sessionId = res.data.session_id;
     plan = res.data.plan;
+    execSpeed = res.data.execution_speed || 1;
     currentExecution = null;
     renderPlanPage(res.data.plan, res.data.planner, res.data.time, res.data.state);
   } catch (e) {
@@ -359,11 +404,24 @@ function renderPlanPage(planObj, planner, time, state) {
 function openImmersive() {
   renderImmersivePlan(plan, "real");
   $("immersive-overlay").classList.remove("hidden");
+  if (currentExecution) {
+    poll();
+    clearInterval(progressTimer);
+    progressTimer = setInterval(renderProgress, 100);
+    renderProgress();
+  }
 }
-function leaveImmersive() {
+function leaveImmersive(pauseExecution = true) {
+  if (pauseExecution && currentExecution?.status === "running") {
+    api(`/executions/${execId}/actions`, "POST", { action: "pause" }).then((res) => {
+      if (res.success) syncExecution(res.data);
+    });
+  }
+  immersiveRunning = false;
+  immersivePaused = true;
   stopBreathLoop();
   clearInterval(progressTimer); progressTimer = null;
-  curStepStartTs = 0; curStepId = null;
+  clearInterval(pollTimer); pollTimer = null;
   $("im-player").pause();
   $("immersive-overlay").classList.add("hidden");
 }
@@ -371,27 +429,42 @@ function leaveImmersive() {
 document.addEventListener("click", (e) => {
   if (e.target.closest("#btn-plan-start")) openImmersive();
 });
-function togglePlay() {
+async function togglePlay() {
   if (!currentExecution) { startExecution(); return; }
-  immersiveRunning = !immersiveRunning; immersivePaused = !immersiveRunning;
+  const action = currentExecution.status === "paused" ? "resume" : "pause";
+  const res = await api(`/executions/${execId}/actions`, "POST", { action });
+  if (!res.success) return;
+  syncExecution(res.data);
   updateImmersiveChrome();
-  if (!immersiveRunning) $("im-player").pause();
+  if (!immersiveRunning) {
+    $("im-player").pause();
+  } else if ($("im-player").src) {
+    $("im-player").play().catch(() => {});
+  }
 }
-function startExecution() {
+async function startExecution() {
   const player = $("im-player");
   player.muted = true; player.play().catch(() => {}); player.pause(); player.muted = false;
-  api("/executions", "POST", { plan_id: plan.id, session_id: sessionId, speed: 60 }).then((res) => {
-    if (!res.success) return alert(JSON.stringify(res.error));
-    execId = res.data.execution_id;
-    immersiveRunning = true; immersivePaused = false;
-    curStepId = plan.steps[0]?.step_id || null;
-    curStepStartTs = Date.now();
-    curStepDur = plan.steps[0]?.duration_sec || 0;
-    updateImmersiveChrome();
-    poll();
-    clearInterval(progressTimer);
-    progressTimer = setInterval(renderProgress, 100);
-  });
+  const res = await api("/executions", "POST", { plan_id: plan.id, session_id: sessionId, speed: execSpeed });
+  if (!res.success) return alert(JSON.stringify(res.error));
+  execId = res.data.id;
+  syncExecution(res.data);
+  updateImmersiveChrome();
+  renderProgress();
+  poll();
+  clearInterval(progressTimer);
+  progressTimer = setInterval(renderProgress, 100);
+}
+
+function syncExecution(execution) {
+  const previousStep = curStepId;
+  currentExecution = execution;
+  executionSyncedAt = performance.now();
+  curStepId = execution.current_step_id || curStepId || plan.steps[0]?.step_id || null;
+  immersiveRunning = execution.status === "running";
+  immersivePaused = execution.status === "paused";
+  if (immersiveKind === "breath") visualSeconds = execution.current_step_elapsed_sec || 0;
+  if (previousStep && curStepId !== previousStep) renderImmersive();
 }
 
 function poll() {
@@ -399,13 +472,11 @@ function poll() {
   pollTimer = setInterval(async () => {
     const res = await api(`/executions/${execId}`);
     if (!res.success) return;
-    currentExecution = res.data;
+    syncExecution(res.data);
     const running = res.data.steps.find((s) => s.status === "running");
     if (running) {
       if (running.step_id !== curStepId) {
         curStepId = running.step_id;
-        curStepStartTs = Date.now();
-        curStepDur = (plan.steps.find((s) => s.step_id === running.step_id) || {}).duration_sec || 0;
       }
       const newKind = kindForStep(running);
       if (newKind !== immersiveKind) renderImmersive();
@@ -418,20 +489,28 @@ function poll() {
         }
       }
     }
-    if (res.data.status === "completed") { clearInterval(pollTimer); onImmersiveDone(); }
-  }, 800);
+    updateImmersiveChrome();
+    if (res.data.status === "completed") { clearInterval(pollTimer); pollTimer = null; onImmersiveDone(); }
+  }, 500);
 }
 
 function renderProgress() {
-  if (!curStepStartTs || !curStepDur) return;
-  const stepElapsed = Math.min(curStepDur, Math.max(0, ((Date.now() - curStepStartTs) / 1000) * execSpeed));
-  const pct = Math.round((stepElapsed / curStepDur) * 100);
+  const step = plan?.steps.find((item) => item.step_id === curStepId) || plan?.steps[0];
+  const curStepDur = currentExecution?.current_step_duration_sec || step?.duration_sec || 0;
+  let stepElapsed = currentExecution?.current_step_elapsed_sec || 0;
+  if (immersiveRunning && executionSyncedAt) {
+    stepElapsed += ((performance.now() - executionSyncedAt) / 1000) * execSpeed;
+  }
+  stepElapsed = Math.min(curStepDur, Math.max(0, stepElapsed));
+  const pct = curStepDur ? Math.round((stepElapsed / curStepDur) * 100) : 0;
   const elapsed = document.getElementById("player-elapsed");
   if (elapsed) elapsed.textContent = fmtTimer(stepElapsed);
   const duration = document.getElementById("player-duration");
   if (duration) duration.textContent = fmtTimer(curStepDur);
   const seek = document.getElementById("ritual-seek");
   if (seek) { seek.value = String(pct); seek.style.setProperty("--value", `${pct}%`); }
+  const percent = document.getElementById("player-percent");
+  if (percent) percent.textContent = `${pct || 0}%`;
 }
 
 function onImmersiveDone() {
@@ -440,12 +519,21 @@ function onImmersiveDone() {
   clearInterval(progressTimer); progressTimer = null;
   $("im-player").pause();
   setTimeout(() => {
-    leaveImmersive();
+    leaveImmersive(false);
     adjustSections("feedback-section");
     setActionbar({ feedback: true });
     buildFeedbackForm();
-    switchTab("adjust");
+    loadHistory();
+    loadHome();
   }, 1200);
+}
+
+async function finishExecution() {
+  if (currentExecution && !["completed", "cancelled"].includes(currentExecution.status)) {
+    const res = await api(`/executions/${execId}/actions`, "POST", { action: "stop" });
+    if (res.success) syncExecution(res.data);
+  }
+  onImmersiveDone();
 }
 
 function showRitualGuide() {
@@ -460,7 +548,7 @@ document.addEventListener("click", (e) => {
   if (act === "leave-immersive") leaveImmersive();
   else if (act === "ritual-play") togglePlay();
   else if (act === "ritual-mute") { const p = $("im-player"); if (p.muted) { p.muted = false; p.play().catch(() => {}); } else { p.muted = true; } const lbl = document.getElementById("ritual-sound-label"); if (lbl) lbl.textContent = p.muted ? "静音" : "声音"; }
-  else if (act === "finish") onImmersiveDone();
+  else if (act === "finish") finishExecution();
   else if (act === "ritual-guide") showRitualGuide();
   else if (act === "previous-step" || act === "next-step") { const m = immersiveModel(); if (m.count > 1 && !currentExecution) { const idx = (m.index + (act === "next-step" ? 1 : -1) + m.count) % m.count; plan.steps.splice(0, plan.steps.length, ...plan.steps.map((s, i) => s)); } }
   else if (act === "theme") themePicker();
@@ -489,9 +577,13 @@ $("btn-feedback").addEventListener("click", async () => {
   $("btn-feedback").disabled = true;
   const res = await api("/feedback", "POST", {
     session_id: sessionId, plan_id: plan.id, execution_id: execId,
-    rating: +$("rating").value, completion: 1.0, skill_feedback,
+    rating: +$("rating").value, completion: currentExecution?.progress ?? 0, skill_feedback,
   });
-  if (res.success) { $("btn-feedback").textContent = "已记录 · 感谢体验 🎋"; alert("反馈已记录，感谢体验 🎋"); }
+  if (res.success) {
+    $("btn-feedback").textContent = "已记录 · 感谢体验";
+    loadHistory();
+    loadHome();
+  }
 });
 
 // ============ Demo 演示模式 ============
@@ -519,13 +611,15 @@ function renderDemo(d) {
   $("dm-term").textContent = `${d.solar_term} · ${d.shichen}`;
   $("dm-clock").textContent = d.virtual_time.slice(11, 16);
   $("dm-running").textContent = d.devices.watch ? "模拟世界运行中" : "手表已断开";
+  $("dm-pulse").textContent = `模拟脉搏 ${d.observation.pulse_rate} 次/min · 波幅 ${Number(d.observation.pulse_amplitude).toFixed(2)}（归一值）`;
 
   const modeBox = $("dm-modes");
   modeBox.innerHTML = "";
   MODES.forEach((m) => {
+    const preset = d.state_modes[m.key] || m;
     const div = document.createElement("div");
     div.className = "mode-option" + (m.key === d.state_mode ? " active" : "");
-    div.innerHTML = `<span class="radio"></span>${m.name}`;
+    div.innerHTML = `<span class="radio"></span><span class="mode-copy"><strong>${esc(preset.name)}</strong><small>脉搏 ${preset.pulse_rate} 次/min · 波幅 ${Number(preset.pulse_amplitude).toFixed(2)}</small></span>`;
     div.addEventListener("click", () => demoAction("/demo/state-mode", { mode: m.key }));
     modeBox.appendChild(div);
   });

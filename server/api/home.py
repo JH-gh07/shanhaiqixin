@@ -6,9 +6,14 @@ Demo console changes.
 """
 from __future__ import annotations
 
+import re
+import sqlite3
+from pathlib import Path
+
 from fastapi import APIRouter, Request
 
 from ..core.context import lunar, temporal
+from ..core.knowledge.store import KnowledgeStore
 from ..core.simulation.world import SCENES, STATE_MODES
 from ..shared.response import ok
 from ..shared.schemas import (
@@ -58,6 +63,49 @@ ADVICE = {
     "refresh": "舒神提气",
     "daily_wellness": "顺时调摄",
 }
+
+KNOWLEDGE_DB = Path(__file__).parents[1] / "data/resources/knowledge/index/knowledge.sqlite3"
+
+
+def _excerpt(value: str, limit: int = 150) -> str:
+    text = re.sub(r"\s+", " ", value).strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _literature_sources(raw_steps: list[dict]) -> list[dict]:
+    """Return only corpus passages that were actually selected for this advice."""
+    if not KNOWLEDGE_DB.is_file():
+        return []
+    queries = []
+    skill_ids = {step.get("skill_id") for step in raw_steps}
+    if "skill_sound_relax_001" in skill_ids:
+        queries.append(("relaxation", "现代音乐干预设计参考"))
+    queries.append(("养生", "传统养生文化依据"))
+    store = KnowledgeStore(KNOWLEDGE_DB)
+    sources = []
+    seen = set()
+    try:
+        for query, role in queries:
+            hit = next(
+                (item for item in store.search(query, 5) if item["source_id"] not in seen),
+                None,
+            )
+            if hit is None:
+                continue
+            seen.add(hit["source_id"])
+            sources.append(
+                {
+                    "source_id": hit["source_id"],
+                    "title": hit["title"],
+                    "locator": hit["locator"],
+                    "quote": _excerpt(hit["text"]),
+                    "role": role,
+                    "evidence_role": hit["evidence_role"],
+                }
+            )
+    except (OSError, ValueError, sqlite3.Error):
+        return []
+    return sources
 
 
 def _min(sec: int) -> str:
@@ -153,6 +201,8 @@ def home(request: Request):
     # --- 第二层：手表（相对个人基线） ---
     metrics = [
         {"key": "心率", "value": obs["heart_rate"], "unit": "bpm", "baseline": base["hr"]},
+        {"key": "脉搏率", "value": obs["pulse_rate"], "unit": "次/min", "baseline": base["hr"]},
+        {"key": "脉搏波幅", "value": obs["pulse_amplitude"], "unit": "归一值", "baseline": base["pulse_amplitude"]},
         {"key": "HRV", "value": obs["hrv"], "unit": "ms", "baseline": base["hrv"]},
         {"key": "睡眠", "value": obs["sleep_hours"], "unit": "h", "baseline": 7.2},
         {"key": "步数", "value": obs["steps"], "unit": "", "baseline": 8000},
@@ -164,7 +214,7 @@ def home(request: Request):
 
     watch = {
         "connected": world.devices.get("watch", True),
-        "source": "⌚ Watch · 实时同步" if world.devices.get("watch", True) else "⌚ Watch · 未连接",
+        "source": "⌚ 模拟 Watch · 状态模式同步" if world.devices.get("watch", True) else "⌚ 模拟 Watch · 未连接",
         "updated_at": world.last_observation[:5],
         "metrics": metrics,
     }
@@ -181,6 +231,28 @@ def home(request: Request):
         "avoid": avoid_cn,
         "steps": steps,
         "matched_protocols": protocol_result.matched_protocols,
+        "evidence": {
+            "basis": [
+                {"label": "当前状态", "value": f"{assessment['summary']}；精力 {energy}/5，紧张 {tension}/5"},
+                {"label": "时辰节气", "value": f"{shichen_name}（{period}）· {solar_term}"},
+                {"label": "当前场景", "value": f"{SCENES[world.scene_key]['name']} · {SCENES[world.scene_key]['location']}"},
+                {
+                    "label": "可用设备",
+                    "value": "、".join(
+                        name for key, name in (("speaker", "音箱"), ("phone", "屏幕"), ("light", "灯光"), ("diffuser", "香薰机"), ("watch", "手表"))
+                        if world.devices.get(key, False)
+                    ) or "无",
+                },
+                {"label": "用户约束", "value": "允许轻活动；未设置香味敏感"},
+            ],
+            "sources": _literature_sources(raw.get("steps", [])),
+            "logic": (
+                f"系统先根据“{assessment['summary']}”将目标定为“{ADVICE.get(goal, '顺时调摄')}”，"
+                f"再由 {len(protocol_result.matched_protocols)} 条时辰、状态与场景规则筛出“{('、'.join(prefer_cn) or '温和')}”方向；"
+                f"最后只从当前可用设备中选择 {len(steps)} 项动作，并受强度上限与总时长约束。"
+            ),
+            "note": "文献用于说明文化来源与干预设计依据，不等同于医疗诊断或疗效证明。",
+        },
     }
 
     return ok(
@@ -189,7 +261,7 @@ def home(request: Request):
             "watch": watch,
             "state": state_data,
             "plan": plan,
-            "recent": recent_summary(),
+            "recent": recent_summary(container),
         }
     )
 
@@ -274,6 +346,7 @@ async def auto_plan(request: Request):
             "plan": plan.model_dump(),
             "planner": planner,
             "protocol_result": protocol_result.model_dump(),
+            "execution_speed": world.time_scale,
             "time": time_data,
             "state": {"summary": assessment["summary"], "detail": assessment["detail"]},
         }

@@ -149,6 +149,11 @@ class Execution(BaseModel):
     completed_at: Optional[str] = None
     current_step_id: Optional[str] = None
     progress: float = Field(0.0, ge=0.0, le=1.0)
+    elapsed_sec: float = Field(0.0, ge=0.0)
+    total_duration_sec: int = Field(0, ge=0)
+    current_step_elapsed_sec: float = Field(0.0, ge=0.0)
+    current_step_duration_sec: int = Field(0, ge=0)
+    speed: float = Field(1.0, ge=1.0)
     steps: list[ExecutionStep] = Field(default_factory=list)
 
 

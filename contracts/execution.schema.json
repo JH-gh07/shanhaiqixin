@@ -14,6 +14,11 @@
     "completed_at": { "type": "string" },
     "current_step_id": { "type": "string" },
     "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+    "elapsed_sec": { "type": "number", "minimum": 0 },
+    "total_duration_sec": { "type": "integer", "minimum": 0 },
+    "current_step_elapsed_sec": { "type": "number", "minimum": 0 },
+    "current_step_duration_sec": { "type": "integer", "minimum": 0 },
+    "speed": { "type": "number", "minimum": 1 },
     "steps": {
       "type": "array",
       "items": {
