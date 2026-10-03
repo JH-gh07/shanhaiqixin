@@ -34,7 +34,10 @@ class RulePlanner:
         use_light = "light" in by_cat and (
             context.time.period in ("late_night", "evening") or "low_stimulation" in prefer
         )
-        use_food = "food" in by_cat and goal in ("daily_wellness", "refresh", "focus")
+        use_food = "food" in by_cat and (
+            goal in ("daily_wellness", "refresh", "focus")
+            or not any((use_movement, use_sound, use_aroma, use_light))
+        )
 
         # 预算分配：呼吸占 1/3（180–480s），设置类各 60s，音乐填剩余。
         breath_secs = min(480, max(180, total // 3)) if use_movement else 0

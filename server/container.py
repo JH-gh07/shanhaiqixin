@@ -1,7 +1,9 @@
 """Dependency container: wires engines, registry, orchestrator and stores."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, field
+from typing import Any
 
 from . import config
 from .core.agent.llm_provider import OpenAICompatibleProvider
@@ -32,6 +34,9 @@ class Container:
     store: MemoryStore
     sim_world: SimWorld
     llm_provider: str
+    plan_recommendation: dict[str, Any] | None = None
+    recommended_plan_contexts: dict[str, str] = field(default_factory=dict)
+    plan_recommendation_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 def build_container() -> Container:

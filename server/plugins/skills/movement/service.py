@@ -50,9 +50,9 @@ class MovementSkill(BaseSkill):
             "duration_sec": duration,
             "breath_cycle_sec": exercise["breath_cycle_sec"],
             "mode": exercise["mode"],
-            "ambient_file": exercise["ambient_file"],
+            "ambient_file": exercise["ambient_file"] if context.devices.audio else "",
             "ambient_volume_pct": exercise["ambient_volume_pct"],
-            "breath_cues": exercise["breath_cues"],
+            "breath_cues": exercise["breath_cues"] and context.devices.audio,
         }
 
     def execute(self, parameters: dict, context: Any) -> dict:

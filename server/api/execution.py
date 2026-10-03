@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from ..shared.response import err, ok
 from .deps import get_container
+from .home import _build_context, _context_key
 
 router = APIRouter(tags=["execution"])
 
@@ -26,6 +27,16 @@ async def create_execution(req: ExecutionCreateRequest, request: Request):
     plan = container.store.get_plan(req.plan_id)
     if plan is None:
         return err("PLAN_NOT_FOUND", f"plan {req.plan_id} not found")
+    recommended_key = container.recommended_plan_contexts.get(plan.id)
+    if recommended_key is not None:
+        current_context, _, _ = _build_context(container)
+        recommendation = container.plan_recommendation
+        if (
+            _context_key(current_context) != recommended_key
+            or recommendation is None
+            or recommendation["plan"].id != plan.id
+        ):
+            return err("PLAN_STALE", "当前调摄依据已变化，请重新获取方案后开始。")
     context = container.store.get_context(plan.context_id)
 
     execution = container.execution_manager.create(plan, req.session_id, req.speed)

@@ -6,16 +6,21 @@ Demo console changes.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import sqlite3
+from copy import deepcopy
 from pathlib import Path
 
 from fastapi import APIRouter, Request
+from pydantic import BaseModel
 
 from ..core.context import lunar, temporal
 from ..core.knowledge.store import KnowledgeStore
 from ..core.simulation.world import SCENES, STATE_MODES
-from ..shared.response import ok
+from ..shared import ids
+from ..shared.response import err, ok
 from ..shared.schemas import (
     Context,
     ContextConstraints,
@@ -49,6 +54,10 @@ PREFER_CN = {
     "gentle_breathing": "吐纳", "aroma": "香氛", "light": "低光",
     "gentle": "轻柔", "refreshing": "提神", "focusing": "专注",
     "sleep_inducing": "助眠", "breathing": "呼吸", "movement": "轻活动",
+}
+PREFER_SKILL_CATEGORY = {
+    "sound": "sound", "aroma": "aroma", "light": "light",
+    "movement": "movement", "breathing": "movement", "gentle_breathing": "movement",
 }
 AVOID_CN = {
     "high_stimulation": "高刺激", "high_intensity": "高强度",
@@ -140,35 +149,31 @@ def _judge(value: float, baseline: float, key: str) -> tuple[str, str]:
     return "接近基线", "normal"
 
 
-@router.get("/home")
-def home(request: Request):
-    container = request.app.state.container
+class AutoPlanRequest(BaseModel):
+    plan_id: str | None = None
+
+
+def _context_key(context: Context) -> str:
+    """Stable world fingerprint; context.id is deliberately excluded."""
+    payload = context.model_dump(exclude={"id"})
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _build_context(container, context_id: str | None = None) -> tuple[Context, dict, dict]:
+    """Build the one canonical Context used by dashboard and execution."""
     world = container.sim_world
     now = world.virtual_time
-    obs = world.observation
-    base = STATE_MODES[world.state_mode]
-
-    # --- 第一层：时间文化（虚拟时间） ---
     solar_term, season = temporal.solar_term_for(now.month, now.day)
     shichen_id, shichen_name = temporal.shichen_for(now.hour)
     period = temporal.period_for(now.hour)
-    time_data = {
-        "ganzhi": lunar.ganzhi_year(now.year),
-        "lunar": lunar.lunar_chinese(now),
-        "date": f"{now.month}月{now.day}日 · {WEEK_CN[now.weekday()]}",
-        "solar_term": solar_term,
-        "term_meaning": lunar.SOLAR_TERM_MEANING.get(solar_term, ""),
-        "shichen": f"{shichen_name} · {SHICHEN_NOTE.get(shichen_id, '')}",
-    }
-
-    # --- 状态推导 + 构建 Context ---
     assessment = world.assess()
     state = assessment["state"]
     fatigue, recovery, arousal = state["fatigue"], state["recovery"], state["arousal"]
 
     if recovery < 0.45 or arousal > 0.6:
         goal = "relax"
-    elif period in ("late_night",) and fatigue > 0.5:
+    elif period == "late_night" and fatigue > 0.5:
         goal = "sleep_prepare"
     elif fatigue > 0.6:
         goal = "daily_wellness"
@@ -177,9 +182,6 @@ def home(request: Request):
     else:
         goal = "daily_wellness"
 
-    energy = max(1, min(5, round(5 - fatigue * 4)))
-    tension = max(1, min(5, round(1 + arousal * 4)))
-
     devices = ContextDevices(
         audio=world.devices.get("speaker", True),
         display=world.devices.get("phone", True),
@@ -187,10 +189,13 @@ def home(request: Request):
         light=world.devices.get("light", True),
         wearable=world.devices.get("watch", True),
     )
-
     context = Context(
-        id="ctx_home",
-        state=ContextState(goal=goal, energy=energy, tension=tension),
+        id=context_id or ids.gen_id("ctx"),
+        state=ContextState(
+            goal=goal,
+            energy=max(1, min(5, round(5 - fatigue * 4))),
+            tension=max(1, min(5, round(1 + arousal * 4))),
+        ),
         scene=ContextScene(type=SCENES[world.scene_key]["scene_type"], duration_sec=1200),
         devices=devices,
         constraints=ContextConstraints(),
@@ -202,21 +207,106 @@ def home(request: Request):
         season=season,
         traditional_period=f"{shichen_name}({shichen_id})",
     )
+    time_data = {
+        "ganzhi": lunar.ganzhi_year(now.year),
+        "lunar": lunar.lunar_chinese(now),
+        "date": f"{now.month}月{now.day}日 · {WEEK_CN[now.weekday()]}",
+        "solar_term": solar_term,
+        "term_meaning": lunar.SOLAR_TERM_MEANING.get(solar_term, ""),
+        "shichen": f"{shichen_name} · {SHICHEN_NOTE.get(shichen_id, '')}",
+        "period": period,
+    }
+    return context, assessment, time_data
 
-    protocol_result = container.protocol_engine.match(context)
-    available = container.registry.available(context, protocol_result)
-    raw = container.orchestrator.rule_planner.generate_plan(context, protocol_result, available)
 
-    prefer_cn = [PREFER_CN.get(t, t) for t in protocol_result.prefer if t in PREFER_CN][:4]
-    avoid_cn = [AVOID_CN.get(t, t) for t in protocol_result.avoid if t in AVOID_CN][:3]
+def _decorate_plan(plan) -> None:
+    """Put the stable class label beside each skill-specific display name."""
+    for step in plan.steps:
+        display_name = SKILL_DISPLAY.get(step.skill_id, step.skill_id)
+        step.parameters["display_name"] = display_name
 
+
+async def _recommendation(container):
+    # ponytail: one shared Demo world; scope this lock per user if worlds become personal.
+    async with container.plan_recommendation_lock:
+        for _ in range(3):
+            context, assessment, time_data = _build_context(container)
+            key = _context_key(context)
+            world = deepcopy(container.sim_world.snapshot())
+            cached = container.plan_recommendation
+            if not cached or cached["context_key"] != key:
+                protocol_result = container.protocol_engine.match(context)
+                plan, planner = await container.orchestrator.generate_plan(context, protocol_result)
+                current_context, _, _ = _build_context(container)
+                if _context_key(current_context) != key:
+                    continue
+                _decorate_plan(plan)
+                container.store.put_context(context)
+                container.store.put_plan(plan)
+                container.recommended_plan_contexts[plan.id] = key
+                cached = {
+                    "context": context,
+                    "context_key": key,
+                    "plan": plan,
+                    "planner": planner,
+                    "protocol_result": protocol_result,
+                }
+                container.plan_recommendation = cached
+            return {**cached, "world": world, "assessment": assessment, "time": time_data}
+    return None
+
+
+def _plan_summary_steps(plan) -> list[dict]:
     steps = []
-    for s in raw.get("steps", []):
-        name = SKILL_DISPLAY.get(s["skill_id"], s["skill_id"])
-        steps.append({"name": name, "duration": _min(s["duration_sec"])})
-    has_light_step = any(step.get("skill_id") == "skill_light_ambient_001" for step in raw.get("steps", []))
-    if not has_light_step and ("light" in protocol_result.prefer or shichen_id in ("xu", "hai", "zi", "chou")):
-        steps.append({"name": "环境降刺激", "duration": ""})
+    for step in plan.steps:
+        display_name = step.parameters.get("display_name") or SKILL_DISPLAY.get(step.skill_id, step.skill_id)
+        steps.append(
+            {
+                "skill_id": step.skill_id,
+                "display_name": display_name,
+                "name": display_name,
+                "duration_sec": step.duration_sec,
+                "duration": _min(step.duration_sec),
+            }
+        )
+    return steps
+
+
+@router.get("/home")
+async def home(request: Request):
+    container = request.app.state.container
+    recommendation = await _recommendation(container)
+    if recommendation is None:
+        return err("PLAN_STALE", "当前调摄依据持续变化，请稍后重新获取方案。")
+    world = recommendation["world"]
+    obs = world["observation"]
+    base = STATE_MODES[world["state_mode"]]
+    context = recommendation["context"]
+    assessment, time_data = recommendation["assessment"], recommendation["time"]
+    period = context.time.period
+    solar_term = context.time.solar_term
+    shichen_name = context.time.traditional_period.split("(")[0]
+    goal = context.state.goal
+    energy, tension = context.state.energy, context.state.tension
+    protocol_result = recommendation["protocol_result"]
+    formal_plan = recommendation["plan"]
+    raw_steps = [step.model_dump() for step in formal_plan.steps]
+
+    selected_categories = {
+        skill.def_.category
+        for step in formal_plan.steps
+        if (skill := container.registry.get(step.skill_id)) is not None
+    }
+    prefer_cn = [
+        PREFER_CN[t] for t in protocol_result.prefer
+        if t in PREFER_CN and t not in protocol_result.avoid and (
+            PREFER_SKILL_CATEGORY.get(t) is None
+            or PREFER_SKILL_CATEGORY[t] in selected_categories
+        )
+    ]
+    avoid_cn = [AVOID_CN.get(t, t) for t in protocol_result.avoid]
+
+    steps = _plan_summary_steps(formal_plan)
 
     # --- 第二层：手表（相对个人基线） ---
     metrics = [
@@ -233,9 +323,9 @@ def home(request: Request):
         m["bias"] = bias
 
     watch = {
-        "connected": world.devices.get("watch", True),
-        "source": "⌚ 模拟 Watch · 状态模式同步" if world.devices.get("watch", True) else "⌚ 模拟 Watch · 未连接",
-        "updated_at": world.last_observation[:5],
+        "connected": world["devices"].get("watch", True),
+        "source": "⌚ 模拟 Watch · 状态模式同步" if world["devices"].get("watch", True) else "⌚ 模拟 Watch · 未连接",
+        "updated_at": world["last_observation"][:5],
         "metrics": metrics,
     }
 
@@ -244,39 +334,43 @@ def home(request: Request):
 
     # --- 第四层：建议 ---
     plan = {
+        "id": formal_plan.id,
+        "context_key": recommendation["context_key"],
+        "planner": recommendation["planner"],
         "title": "当前建议" if period not in ("late_night", "evening") else "今晚建议",
-        "updated_at": f"{world.last_state_update[:5]}更新",
+        "updated_at": f"{world['last_state_update'][:5]}更新",
         "advice": f"宜 · {ADVICE.get(goal, '顺时调摄')}",
         "prefer": prefer_cn,
         "avoid": avoid_cn,
         "steps": steps,
+        "can_start": bool(formal_plan.steps),
         "matched_protocols": protocol_result.matched_protocols,
         "evidence": {
             "basis": [
                 {"label": "当前状态", "value": f"{assessment['summary']}；精力 {energy}/5，紧张 {tension}/5"},
                 {"label": "时辰节气", "value": f"{shichen_name}（{period}）· {solar_term}"},
-                {"label": "当前场景", "value": f"{SCENES[world.scene_key]['name']} · {SCENES[world.scene_key]['location']}"},
+                {"label": "当前场景", "value": f"{world['scene_name']} · {world['location']}"},
                 {
                     "label": "可用设备",
                     "value": "、".join(
                         name for key, name in (("speaker", "音箱"), ("phone", "屏幕"), ("light", "灯光"), ("diffuser", "香薰机"), ("watch", "手表"))
-                        if world.devices.get(key, False)
+                        if world["devices"].get(key, False)
                     ) or "无",
                 },
                 {
-                    "label": "用户约束",
+                    "label": "约束状态",
                     "value": (
-                        ("允许轻活动" if context.constraints.exercise else "不安排运动")
+                        ("未设置运动限制" if context.constraints.exercise else "不安排运动")
                         + "；"
                         + ("香味敏感" if context.constraints.scent_sensitive else "未设置香味敏感")
                     ),
                 },
             ],
-            "sources": _literature_sources(raw.get("steps", [])),
+            "sources": _literature_sources(raw_steps),
             "logic": (
                 f"系统先根据“{assessment['summary']}”将目标定为“{ADVICE.get(goal, '顺时调摄')}”，"
                 f"再由 {len(protocol_result.matched_protocols)} 条时辰、状态与场景规则筛出“{('、'.join(prefer_cn) or '温和')}”方向；"
-                f"最后只从当前可用设备中选择 {len(steps)} 项动作，并受强度上限与总时长约束。"
+                f"当前方案从实际选中的 {len(steps)} 项能力中编排，按 20 分钟预算并遵守相关强度上限。"
             ),
             "note": "文献用于说明文化来源与干预设计依据，不等同于医疗诊断或疗效证明。",
         },
@@ -294,77 +388,27 @@ def home(request: Request):
 
 
 @router.post("/plans/auto")
-async def auto_plan(request: Request):
-    """自动根据当前虚拟世界状态生成完整栖心方案（无需用户配置参数）。"""
-    from ..shared import ids
-
+async def auto_plan(request: Request, req: AutoPlanRequest | None = None):
+    """Create a session from the current dashboard recommendation."""
     container = request.app.state.container
-    world = container.sim_world
-    now = world.virtual_time
+    recommendation = await _recommendation(container)
+    if recommendation is None:
+        return err("PLAN_STALE", "当前调摄依据持续变化，请稍后重新获取方案。")
+    plan = recommendation["plan"]
 
-    solar_term, season = temporal.solar_term_for(now.month, now.day)
-    shichen_id, shichen_name = temporal.shichen_for(now.hour)
-    period = temporal.period_for(now.hour)
+    if req and req.plan_id and req.plan_id != plan.id:
+        return err("PLAN_STALE", "当前调摄依据已变化，请返回首页获取最新方案。")
+    if not plan.steps:
+        return err("NO_AVAILABLE_PLAN", "当前设备与场景下暂无可执行的调摄方案。")
 
-    assessment = world.assess()
-    state = assessment["state"]
-    fatigue, recovery, arousal = state["fatigue"], state["recovery"], state["arousal"]
-
-    if recovery < 0.45 or arousal > 0.6:
-        goal = "relax"
-    elif period == "late_night" and fatigue > 0.5:
-        goal = "sleep_prepare"
-    elif fatigue > 0.6:
-        goal = "daily_wellness"
-    elif period in ("early_morning", "morning"):
-        goal = "refresh"
-    else:
-        goal = "daily_wellness"
-
-    energy = max(1, min(5, round(5 - fatigue * 4)))
-    tension = max(1, min(5, round(1 + arousal * 4)))
-
-    devices = ContextDevices(
-        audio=world.devices.get("speaker", True),
-        display=world.devices.get("phone", True),
-        diffuser=world.devices.get("diffuser", False),
-        light=world.devices.get("light", True),
-        wearable=world.devices.get("watch", True),
-    )
-
-    context = Context(
-        id=ids.gen_id("ctx"),
-        state=ContextState(goal=goal, energy=energy, tension=tension),
-        scene=ContextScene(type=SCENES[world.scene_key]["scene_type"], duration_sec=1200),
-        devices=devices,
-        constraints=ContextConstraints(),
-    )
-    context.time = ContextTime(
-        datetime=now.isoformat(timespec="seconds"),
-        period=period,
-        solar_term=solar_term,
-        season=season,
-        traditional_period=f"{shichen_name}({shichen_id})",
-    )
-
-    protocol_result = container.protocol_engine.match(context)
-    plan, planner = await container.orchestrator.generate_plan(context, protocol_result)
-
-    container.store.put_context(context)
-    container.store.put_plan(plan)
+    context = recommendation["context"]
+    assessment, time_data = recommendation["assessment"], recommendation["time"]
+    protocol_result = recommendation["protocol_result"]
+    planner = recommendation["planner"]
     session = container.store.create_session()
     session.context_id = context.id
     session.plan_id = plan.id
     container.store.update_session(session)
-
-    time_data = {
-        "ganzhi": lunar.ganzhi_year(now.year),
-        "lunar": lunar.lunar_chinese(now),
-        "date": f"{now.month}月{now.day}日 · {WEEK_CN[now.weekday()]}",
-        "solar_term": solar_term,
-        "shichen": f"{shichen_name} · {SHICHEN_NOTE.get(shichen_id, '')}",
-        "period": period,
-    }
 
     return ok(
         {
@@ -372,8 +416,9 @@ async def auto_plan(request: Request):
             "session_id": session.id,
             "plan": plan.model_dump(),
             "planner": planner,
+            "context_key": recommendation["context_key"],
             "protocol_result": protocol_result.model_dump(),
-            "execution_speed": world.time_scale,
+            "execution_speed": recommendation["world"]["time_scale"],
             "time": time_data,
             "state": {"summary": assessment["summary"], "detail": assessment["detail"]},
         }

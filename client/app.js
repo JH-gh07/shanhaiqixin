@@ -3,9 +3,9 @@
 const API = "/api/v1";
 
 const SKILL_NAMES = {
-  skill_sound_relax_001: "五音音景",
-  skill_movement_breathing_001: "道家呼吸调息",
-  skill_aroma_relax_001: "和香空间香氛",
+  skill_sound_relax_001: "舒缓音景",
+  skill_movement_breathing_001: "吐纳调息",
+  skill_aroma_relax_001: "柔和香氛",
   skill_food_seasonal_001: "节气食养",
   skill_light_ambient_001: "环境调摄",
 };
@@ -17,9 +17,27 @@ const SCENES = {
 };
 
 let sessionId = null, plan = null, execId = null, pollTimer = null, currentFeedback = {}, currentExecution = null;
+let recommendedPlanId = null, recommendedContextKey = null;
 let planLoading = false, feedbackSubmitting = false, completionTimeout = null;
+let homeRequestVersion = 0, planRequestVersion = 0, recommendationCanStart = false;
 
 const $ = (id) => document.getElementById(id);
+
+function updateHomeStartButton() {
+  $("btn-start").disabled = !currentExecution && (!recommendedPlanId || !recommendationCanStart);
+  $("btn-start").textContent = currentExecution ? "返回本次调摄" : !recommendedPlanId ? "正在准备建议…" : recommendationCanStart ? "开始调摄" : "暂无可用方案";
+}
+
+function invalidatePendingPlan() {
+  if (currentExecution || executionControlPending) return;
+  ++planRequestVersion;
+  planLoading = false;
+  plan = null;
+  sessionId = null;
+  execId = null;
+  if (!$("immersive-overlay").classList.contains("hidden")) leaveImmersive(false);
+  $("adjust-plan").innerHTML = '<div class="empty"><p>当前状态已变化，请重新获取方案。</p><button id="btn-plan-retry" class="plan-primary">重新获取方案</button></div>';
+}
 
 async function api(path, method = "GET", body = null) {
   const opts = { method, headers: { "Content-Type": "application/json" } };
@@ -60,10 +78,17 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
 
 // ============ 首页 ============
 async function loadHome() {
+  const version = ++homeRequestVersion;
   try {
     const res = await api("/home");
-    if (!res.success) return;
+    if (version !== homeRequestVersion || !res.success) return null;
     const d = res.data;
+
+    recommendedPlanId = d.plan.id;
+    recommendedContextKey = d.plan.context_key;
+    recommendationCanStart = d.plan.can_start;
+    if (plan && plan.id !== recommendedPlanId) invalidatePendingPlan();
+    updateHomeStartButton();
 
     $("t-ganzhi").textContent = `${d.time.ganzhi} · ${d.time.lunar}`;
     $("t-date").textContent = d.time.date;
@@ -78,6 +103,7 @@ async function loadHome() {
     $("s-summary").textContent = d.state.summary;
     $("s-detail").textContent = d.state.detail;
 
+    $("p-title").textContent = d.plan.title;
     $("p-updated").textContent = d.plan.updated_at;
     $("p-advice").textContent = d.plan.advice;
     $("p-prefer").textContent = d.plan.prefer.join(" · ");
@@ -85,7 +111,8 @@ async function loadHome() {
     renderSteps(d.plan.steps);
     buildWhyDetail(d);
     renderRecent(d.recent);
-  } catch (e) { /* 保持占位文案 */ }
+    return d;
+  } catch (e) { return null; }
 }
 
 function renderMetrics(metrics) {
@@ -117,7 +144,7 @@ function renderSteps(steps) {
   steps.forEach((s) => {
     const div = document.createElement("div");
     div.className = "step";
-    div.innerHTML = `<span class="step-name">${s.name}</span><span class="step-dur">${s.duration || ""}</span>`;
+    div.innerHTML = `<span class="step-name">${esc(s.display_name || s.name)}</span><span class="step-dur">${fmtDur(s.duration_sec)}</span>`;
     box.appendChild(div);
   });
 }
@@ -304,7 +331,7 @@ const DEFAULT_BREATH_SOUND = {
 
 function breathSound(step) {
   return {
-    file: step?.parameters?.ambient_file || DEFAULT_BREATH_SOUND.file,
+    file: step?.parameters && "ambient_file" in step.parameters ? step.parameters.ambient_file : DEFAULT_BREATH_SOUND.file,
     volumePct: +(step?.parameters?.ambient_volume_pct ?? DEFAULT_BREATH_SOUND.volumePct),
     cues: step?.parameters?.breath_cues !== false,
   };
@@ -356,7 +383,10 @@ function playBreathCue(phase) {
 }
 
 function ritualAudioForStep(step) {
-  if (kindForStep(step) === "breath") return { ...breathSound(step), loop: true };
+  if (kindForStep(step) === "breath") {
+    const sound = breathSound(step);
+    return sound.file || sound.cues ? { ...sound, loop: true } : null;
+  }
   const result = currentExecution?.steps?.find((item) => item.step_id === step?.step_id)?.result;
   const parameters = result?.file ? result : step?.parameters;
   if (kindForStep(step) === "sound" && parameters?.file) {
@@ -374,6 +404,7 @@ function prepareRitualAudio(userGesture = false) {
   if (!sound && !preload) { pauseRitualAudio(); return; }
   const settings = sound || preload;
   const player = $("im-player");
+  if (!settings.file) { pauseRitualAudio(); return; }
   const source = `/media/music/${encodeURIComponent(settings.file)}`;
   if (sound && player.getAttribute("src") === source && !player.paused && player.loop === sound.loop) return;
   pauseRitualAudio();
@@ -542,14 +573,34 @@ function renderImmersivePlan(planObj, planner) {
 }
 
 async function loadAdjustPlan() {
-  if (planLoading) return;
+  if (planLoading || currentExecution || executionControlPending) return;
+  const version = ++planRequestVersion;
   planLoading = true;
   $("adjust-plan").innerHTML = `<div class="empty"><div class="empty-icon">栖</div><p>正在准备调摄方案…</p></div>`;
   try {
-    const res = await api("/plans/auto", "POST", {});
+    if (!recommendedPlanId) await loadHome();
+    if (version !== planRequestVersion) return;
+    if (!recommendedPlanId) throw new Error("暂时无法获取首页建议，请重试。");
+    const requestPlanId = recommendedPlanId;
+    const requestContextKey = recommendedContextKey;
+    const res = await api("/plans/auto", "POST", { plan_id: requestPlanId });
+    if (version !== planRequestVersion) return;
+    if (requestPlanId !== recommendedPlanId || requestContextKey !== recommendedContextKey) {
+      throw new Error("当前建议已更新，请重新获取方案。");
+    }
+    if (!res.success && res.error?.code === "PLAN_STALE") {
+      recommendedPlanId = null;
+      recommendedContextKey = null;
+      plan = null;
+      sessionId = null;
+      await loadHome();
+      throw new Error("首页推荐已更新，请重新获取当前方案。");
+    }
     if (!res.success || !res.data?.plan) throw new Error(res.error?.message || "暂时无法生成方案，请重试。");
     sessionId = res.data.session_id;
     plan = res.data.plan;
+    recommendedPlanId = plan.id || recommendedPlanId;
+    recommendedContextKey = res.data.context_key || recommendedContextKey;
     execSpeed = res.data.execution_speed || 1;
     currentExecution = null;
     curStepId = null;
@@ -557,9 +608,10 @@ async function loadAdjustPlan() {
     lastBreathPhase = null;
     renderPlanPage(res.data.plan, res.data.planner, res.data.time, res.data.state);
   } catch (error) {
+    if (version !== planRequestVersion) return;
     $("adjust-plan").innerHTML = `<div class="empty"><div class="empty-icon">栖</div><p>${esc(error.message || "暂时无法生成方案，请重试。")}</p><button id="btn-plan-retry" class="plan-primary">重新获取方案</button></div>`;
   } finally {
-    planLoading = false;
+    if (version === planRequestVersion) planLoading = false;
   }
 }
 
@@ -575,13 +627,16 @@ function renderPlanPage(planObj, planner, time, state) {
     `<div class="plan-status">${planner === "llm" ? "LLM 编排" : "规则编排"} · ${steps.length} 个步骤 · ${fmtDur(total)}</div>` +
     `<ol class="plan-timeline">${steps.map((s, i) => {
       const r = RITUALS[kindForStep(s)];
-      return `<li class="timeline-item"><span class="step-circle">${String(i + 1).padStart(2, "0")}</span><div class="step-head"><h3>${esc(s.parameters?.name || r.label)}</h3><span>${fmtDur(s.duration_sec)}</span></div><div class="step-desc">${esc(s.parameters?.description || r.copy)}</div></li>`;
+      const displayName = s.parameters?.display_name || s.display_name || SKILL_NAMES[s.skill_id] || r.label;
+      const detailName = s.parameters?.name && s.parameters.name !== displayName ? ` · ${s.parameters.name}` : "";
+      return `<li class="timeline-item"><span class="step-circle">${String(i + 1).padStart(2, "0")}</span><div class="step-head"><h3>${esc(displayName)}</h3><span>${fmtDur(s.duration_sec)}</span></div><div class="step-desc">${esc(s.parameters?.description || r.copy)}${esc(detailName)}</div></li>`;
     }).join("")}</ol>` +
     `<button class="plan-primary" id="btn-plan-start">开始这段栖心</button>` +
     `<div class="plan-safety">日常放松 · 不作健康诊断 · 任何不适都可以暂停或跳过</div>`;
 }
 
 function openImmersive() {
+  if (!plan || planLoading) return;
   renderImmersivePlan(plan, "real");
   $("immersive-overlay").classList.remove("hidden");
   if (currentExecution) {
@@ -636,8 +691,20 @@ async function togglePlay() {
   }
 }
 async function startExecution() {
+  if (!plan) return;
   const res = await api("/executions", "POST", { plan_id: plan.id, session_id: sessionId, speed: execSpeed });
-  if (!res.success) { pauseRitualAudio(); return alert(res.error?.message || "暂时无法开始，请稍后重试。"); }
+  if (!res.success) {
+    pauseRitualAudio();
+    if (res.error?.code === "PLAN_STALE") {
+      leaveImmersive(false);
+      plan = null;
+      sessionId = null;
+      await loadHome();
+      $("adjust-plan").innerHTML = '<div class="empty"><p>当前状态已变化，请重新获取方案后开始。</p><button id="btn-plan-retry" class="plan-primary">重新获取方案</button></div>';
+      return;
+    }
+    return alert(res.error?.message || "暂时无法开始，请稍后重试。");
+  }
   execId = res.data.id || res.data.execution_id;
   if (!execId) { pauseRitualAudio(); return alert("执行信息不完整，请刷新页面后重试。"); }
   syncExecution(res.data);
@@ -652,6 +719,7 @@ async function startExecution() {
 function syncExecution(execution) {
   const previousStep = curStepId;
   currentExecution = execution;
+  updateHomeStartButton();
   executionSyncedAt = performance.now();
   const model = immersiveModel();
   curStepId = model.step?.step_id || null;
@@ -827,9 +895,9 @@ $("btn-feedback").addEventListener("click", async () => {
     $("feedback-message").textContent = "";
     $("adjust-message").textContent = "反馈已记录。";
     setActionbar({});
+    await loadHome();
     switchTab("adjust");
     loadHistory();
-    loadHome();
   } catch (error) {
     $("feedback-message").textContent = error.message || "反馈暂时未能保存，请重试。";
     $("feedback-message").classList.add("error");
@@ -853,7 +921,15 @@ async function demoAction(path, body) {
   const res = await api(path, "POST", body || {});
   if (res.success) {
     renderDemo(res.data);
-    loadHome(); // 首页联动
+    if (!currentExecution) execSpeed = res.data.time_scale || 1;
+    if (path !== "/demo/time/scale") {
+      invalidatePendingPlan();
+      recommendedPlanId = null;
+      recommendedContextKey = null;
+      updateHomeStartButton();
+    }
+    await loadHome();
+    if (!plan && !$("view-adjust").classList.contains("hidden")) loadAdjustPlan();
   }
   return res;
 }
@@ -1295,4 +1371,5 @@ function initGuide() {
 }
 
 // ============ 初始化 ============
+updateHomeStartButton();
 Promise.allSettled([loadHome(), loadHistory()]).then(initGuide);

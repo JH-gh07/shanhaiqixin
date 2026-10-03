@@ -1,4 +1,8 @@
 import asyncio
+from datetime import datetime
+
+import pytest
+from fastapi.testclient import TestClient
 
 from server.api.history import _journey
 from server.core.execution.manager import ExecutionManager
@@ -22,6 +26,7 @@ class EmptyRegistry:
 
 def test_state_modes_drive_both_pulse_fields():
     world = SimWorld()
+    world.set_time(datetime(2026, 10, 4, 12))
     for mode, preset in STATE_MODES.items():
         state = world.set_state_mode(mode)
         assert state["observation"]["pulse_rate"] == preset["hr"]
@@ -86,3 +91,36 @@ def test_journey_uses_session_execution_and_feedback_chain():
     assert data["records"][0]["duration_min"] == 1
     assert data["week_stats"]["avg_rating"] == 4
     assert data["storage"] == {"type": "memory", "survives_restart": False}
+
+
+@pytest.mark.parametrize("refresh_home", [False, True])
+def test_stale_recommendation_cannot_start_execution(monkeypatch, refresh_home):
+    from server.main import create_app
+
+    monkeypatch.setenv("OPC_LLM_PROVIDER", "rule")
+    app = create_app()
+    container = app.state.container
+    with TestClient(app) as client:
+        original = client.post("/api/v1/plans/auto").json()["data"]
+        container.sim_world.toggle_device("diffuser", False)
+        if refresh_home:
+            client.get("/api/v1/home")
+        response = client.post("/api/v1/executions", json={
+            "plan_id": original["plan"]["id"], "session_id": original["session_id"],
+        }).json()
+        assert response["success"] is False
+        assert response["error"]["code"] == "PLAN_STALE"
+        assert not container.execution_manager.executions
+        assert not container.store.get_session(original["session_id"]).execution_id
+
+        current = client.post("/api/v1/plans/auto", json={}).json()["data"]
+        response = client.post("/api/v1/executions", json={
+            "plan_id": current["plan"]["id"], "session_id": current["session_id"],
+        }).json()
+        assert response["success"] is True
+        execution = response["data"]
+        assert execution["plan_id"] == current["plan"]["id"]
+        assert [(s["step_id"], s["skill_id"]) for s in execution["steps"]] == [
+            (s["step_id"], s["skill_id"]) for s in current["plan"]["steps"]
+        ]
+        client.post(f"/api/v1/executions/{execution['id']}/actions", json={"action": "stop"})

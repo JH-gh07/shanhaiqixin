@@ -298,6 +298,18 @@ def test_rule_plan_budget_for_short_sessions(container):
     assert total <= 360, f"短时长超预算：{total} > 360"
 
 
+def test_rule_plan_has_device_free_fallback(container):
+    ctx = _context(
+        container,
+        goal="relax",
+        devices=ContextDevices(audio=False, display=False, diffuser=False, light=False, wearable=False),
+    )
+    proto = container.protocol_engine.match(ctx)
+    available = container.registry.available(ctx, proto)
+    raw = container.orchestrator.rule_planner.generate_plan(ctx, proto, available)
+    assert [step["skill_id"] for step in raw["steps"]] == ["skill_food_seasonal_001"]
+
+
 # --------------------------------------------------------------------------- #
 # 端到端（无 key → 规则回退）
 # --------------------------------------------------------------------------- #
